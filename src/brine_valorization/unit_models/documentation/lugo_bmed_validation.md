@@ -162,3 +162,36 @@ Findings:
 1. The temperature model reproduces the shape of Fig 3: every resistance now falls with time, and $R_{BPM}$ matches Lugo's to within 2 % at both ends.
 2. The IEM resistances are 30–40 % below Lugo's at both ends. Since the trend is right, this is a level difference (εr, X_cc, or Lugo's conductivity averaging), not a temperature effect. It accounts for most of the 1.1 V gap in $V_{cell}$ at 15 min.
 3. Heating raises the H⁺ leakage (higher $D$), so the acid with $\xi_{\mathrm{H^+}} = 1.95$ now peaks near 135 min and ends 10 % low. The base improves only slightly (+40 % → +37 %), so temperature is not the missing OH⁻ loss.
+
+## OH⁻ loss investigation
+
+**Where the base loses OH⁻ in this model.** Base-channel budget at the batch state of the $\xi_{\mathrm{H^+}} = 1.95$, $f = 0.25$ run, as fractions of $i/F$:
+
+| Term | 10 min | 45 min | 135 min |
+|---|---|---|---|
+| BPM water splitting (gain) | +0.997 | +0.955 | +0.841 |
+| OH⁻ migration out through the CEM (base face) | −0.011 | −0.111 | −0.273 |
+| OH⁻ diffusion out through the CEM | −0.001 | −0.009 | −0.035 |
+| H⁺ entering through the CEM (recombines) | 0.000 | −0.003 | −0.029 |
+| Stack CE (base) | 0.98 | 0.83 | 0.50 |
+
+Lugo's base CE is already 0.67 over the first 45 min (from Table A1 and the SI Fig C1 volumes), and the experiment is close to Lugo's base. This model's losses scale with the base concentration, so they are near zero while the base is dilute.
+
+**Mechanism.** At the salt face the 3.5 M brine drives strong co-ion uptake into both IEMs. In the CEM, Cl⁻ is 1580 mol m⁻³ against X = 7400, so $t_{\mathrm{Na^+}} = 0.79$. In the AEM, Na⁺ is 2050 against X = 4850, so $t_{\mathrm{Cl^-}} = 0.84$. At the product faces both membranes are nearly ideal ($t_{\mathrm{Na^+}} = 0.99$ at the base face, $t_{\mathrm{Cl^-}} = 0.94$ at the acid face at 10 min). `channel_face` (D19) gives each product channel its own face's numbers, so the product channels never see the co-ion current that the brine forces through the membranes. In a conserving membrane that current must leave each product channel as its own co-ion (OH⁻ out of the base, H⁺ out of the acid). This is a loss from $t = 0$, roughly symmetric between acid and base, as in Lugo (acid / base CE 0.69 / 0.67 in the first 45 min).
+
+**Test: `transport_number_basis = salt_face`** (new, not default). Counter-ion fluxes use the salt-face transport numbers on both sides. The co-ion share of the current leaves the product channel as that channel's co-ions, scaled by $C_{co}/(C_{co} + 10\ \mathrm{mol\,m^{-3}})$ so that the start stays feasible. Migration then conserves every ion. Coarse grid, $\xi_{\mathrm{H^+}} = 1.95$, $f = 0.25$:
+
+| mol m⁻³ | 45 min | 90 min | 135 min | 180 min |
+|---|---|---|---|---|
+| Acid, `channel_face` | 1115 | 1503 | 1610 | 1586 |
+| Acid, `salt_face` | 1117 | 1700 | 1950 | 2018 |
+| Acid, Lugo / experiment | 1010 / 706 | 1480 / 1242 | 1691 / 1514 | 1771 / 1772 |
+| Base, `channel_face` | 1326 | 2030 | 2407 | 2617 |
+| Base, `salt_face` | 1154 | 1883 | 2234 | 2331 |
+| Base, Lugo / experiment | 967 / 933 | 1499 / 1529 | 1772 / 1860 | 1896 / 1949 |
+
+- The base improves from +37 % to +24 % (MARD against Lugo), and is +20 % to +24 % against the experiment. The early base is still too high (1154 against 967 at 45 min), so the salt-face co-ion leak explains about half the missing early loss.
+- The acid gets worse (MARD 7 % → 14 %) and no longer levels off. With `salt_face`, the H⁺ loss through the AEM is capped at the salt-face co-ion share (~0.16–0.2), while under `channel_face` it grew with the acid concentration.
+- The salt tank still drifts far from electroneutral (+2374 mol m⁻³ at 180 min). Migration is now neutral, so this is from the uncoupled diffusion fluxes, mainly H⁺ through the AEM with $\xi_{\mathrm{H^+}}$.
+
+`salt_face` is a closure of this project, not Lugo's. It points to the physics a coupled (Nernst–Planck with electroneutrality) membrane model would capture, so it is most relevant to `lugo_bmed_updated.py`.

@@ -89,10 +89,23 @@ class TransportNumberBasis(Enum):
         the membrane, but with uncoupled Nernst-Planck fluxes it removes
         co-ions (e.g. Na+ through the AEM) from channels that hold none, so
         it can be infeasible.
+    salt_face
+        Conservative closure built on the salt-face transport numbers. The
+        counter-ion fluxes (Na+, H+ through the CEM; Cl-, OH- through the AEM)
+        use their transport numbers at the salt face, on both sides of the
+        membrane. The rest of the current, carried by co-ions at the salt
+        face, leaves the product channel (acid or base) as that channel's own
+        co-ions, split by their face weights z^2 D C. It is scaled by
+        C_co/(C_co + ``coion_availability_conc``) so that a nearly ion-free
+        product channel is not drained. Every ion flux is single-valued, so
+        the migration conserves ions. This is not Lugo's stated closure; it
+        tests whether co-ion leakage driven by the concentrated brine is the
+        OH-/H+ loss the replica lacks (validation doc).
     """
 
     channel_face = 0
     membrane_average = 1
+    salt_face = 2
 
 
 class BPMSaltSplit(Enum):
@@ -956,8 +969,39 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             self.config.transport_number_basis == TransportNumberBasis.channel_face
         )
 
+        use_salt_face = (
+            self.config.transport_number_basis == TransportNumberBasis.salt_face
+        )
+        self.coion_availability_conc = Param(
+            initialize=10,
+            mutable=True,
+            units=pyunits.mol / pyunits.m**3,
+            doc="Half-saturation concentration of the product-channel co-ion "
+            "leak (transport_number_basis = salt_face)",
+        )
+        _PRODUCT = {"AEM": "acid", "CEM": "base"}
+
+        def tnum_salt_face(t, x, m, j):
+            ct, co = counter_ions(m), co_ions(m)
+            if j in ct:
+                return self.trans_num_face[t, x, m, "salt", j]
+            p = _PRODUCT[m]
+            t_co = sum(self.trans_num_face[t, x, m, "salt", k] for k in co)
+            wts = {
+                k: self.charge[k] ** 2
+                * self.diffusivity_membrane[t, x, m, k]
+                * self.conc_membrane[t, x, m, p, k]
+                for k in co
+            }
+            c_co = sum(conc(p, t, x, k) for k in co)
+            avail = c_co / (c_co + self.coion_availability_conc)
+            eps = 1e-30 * pyunits.m**2 / pyunits.s * pyunits.mol / pyunits.m**3
+            return t_co * avail * (wts[j] + 0.5 * eps) / (sum(wts.values()) + eps)
+
         def tnum(t, x, m, ch, j):
             """Transport number of j in monopolar m as seen by channel ch."""
+            if use_salt_face:
+                return tnum_salt_face(t, x, m, j)
             if use_face:
                 return self.trans_num_face[t, x, m, ch, j]
             return self.trans_num_avg[t, x, m, j]
