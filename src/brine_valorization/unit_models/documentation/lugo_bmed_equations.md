@@ -203,7 +203,7 @@ $$
 L_{pm} = \frac{0.2\,\theta_w\, D^{sol}_{\mathrm{H_2O}}}{(1-\theta_w)\,\ell_m}\cdot\frac{M_{\mathrm{H_2O}}}{\rho_w R T} \tag{L6}
 $$
 
-with $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ m² s⁻¹ (water self-diffusion at 25 °C; Lugo gives no value). **To verify:** the standard reference is Mills (1973), *J. Phys. Chem.* 77, 685, which is not yet in the Zotero library. The units come out as m s⁻¹ Pa⁻¹, which is consistent.
+with $D^{sol}_{\mathrm{H_2O}} = 2.299\times10^{-9}$ m² s⁻¹, the self-diffusion coefficient of water at 25 °C [V: Mills 1973, *J. Phys. Chem.* 77, 685, Table I]. Lugo gives no value. The units of L6 come out as m s⁻¹ Pa⁻¹, which is consistent.
 
 ### 4.6 Ion flux, Nernst–Planck without diffusion potential [L Eq 7]
 
@@ -281,7 +281,7 @@ $N_{Tr} = Q_{design}/(u\,b_{sp}\,\delta\,\epsilon_{sp})$. Only needed for contin
 | 5.4 | BPM transport numbers and $i_{lim}$ | Strathmann [62], Culcasi [22], Ledingham [24] | See 5.4 below | [P], D8 |
 | 5.5 | Water-flux terms | Text only | See 5.5 below | [P] |
 | 5.6 | $R_{\mathrm{BPM}}$ | "thickness of transition layer [62,73], flat profile [24,30,74]" | Ledingham et al. 2024 Eq 28 (the "flat concentration profile" source): $R_{\mathrm{BPM}} = \frac{RT}{F^2}\left(\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}C^{AEL}_{\mathrm{OH^-}}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}C^{CEL}_{\mathrm{H^+}}}\right)$, with the counter-ion concentration equal to the layer's fixed charge and $D$ from L1. This is L5 applied to each layer with only its counter-ion present | [L], via [24] |
-| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and a spacer Sherwood correlation $Sh = b_1 Re^{b_2} Sc^{n}$. **Unverified:** [R] Eqs 46–47 attribute $b_1 = 0.29$, $b_2 = 0.5$ to Culcasi et al. (2022); this must be checked against Culcasi (Lugo ref. 22, not yet in Zotero) before use. Option to switch off | [P], to verify |
+| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and a spacer Sherwood correlation. **Still unverified:** [R] Eqs 46–47 attribute $b_1 = 0.29$, $b_2 = 0.5$ to Culcasi et al. (2022), but Culcasi 2022 gives no correlation; it says the Sherwood numbers come from CFD correlations in its ref. 47, Culcasi et al. 2020, *Appl. Energy* 277, 115576 (Lugo ref. 21). That paper is needed. Until then $R_{DBL}$ is off by default | [P], to verify |
 | 5.8 | $E_{\mathrm{CEM}}, E_{\mathrm{AEM}}$ | Activity-coefficient based [30, 78] | $E_m = (2\alpha_m - 1)\frac{RT}{F}\ln\frac{a_{\pm,1}}{a_{\pm,2}}$ (the standard permselective membrane potential, using $\alpha_m$ from Table 1). Mean activity of the salt on each side; start with $\gamma=1$. Lugo says these are negligible (<2 % of $V_m$) | [P] |
 | 5.9 | $E_{\mathrm{BPM}}$ | ΔpH [26, 79, 80] | $E_{\mathrm{BPM}} = \frac{RT\ln 10}{F}(\mathrm{pH}_B - \mathrm{pH}_A) = 0.0591\,\Delta\mathrm{pH}$ at 25 °C [V: Li et al. 2021, *Environ. Sci. Technol.* 55, 14886, Eq 11, Lugo ref. 83]. Smooth form: $E_{\mathrm{BPM}} = \frac{RT}{F}\ln\frac{C_{\mathrm{H^+},A}\,C_{\mathrm{OH^-},B}}{K_w}$ | [L via 83] |
 | 5.10 | $V_t$ (thermal voltage) | [83, 84], "estimated from solution temperature" | **Still unclear after reading both sources.** In both [83] (Li et al. 2021, Eq 10) and [84] (Biesheuvel et al. 2022), the thermal voltage is $U_T = RT/F \approx 0.0256$ V, and it appears only as a factor inside the solution ohmic drop $U_j = i L_j U_T / (F \sum_k z_k^2 c_k D_k)$. That drop is already in $R_{cell}$ through $\kappa_s$. Neither source has a separate additive "thermal voltage", and Fig 3a shows about 0.3 V. Proposal: a fixed parameter $V_t$, default 0.3 V (read from Fig 3a), reported separately so it can be zeroed | **Gap**, D10 |
@@ -330,10 +330,24 @@ They apply it in the monopolar membranes, together with an "intrinsic" transport
 Proposal:
 
 $$
-i_{lim} = \frac{2\,F\, D^{BPM}_{salt}\, \bar C_{salt}}{\ell_{BPM}}, \qquad D^{BPM}_{salt} = \frac{2 D^m_{\mathrm{Na^+}} D^m_{\mathrm{Cl^-}}}{D^m_{\mathrm{Na^+}}+D^m_{\mathrm{Cl^-}}} \tag{P-ilim}
+i_{lim} = \frac{2\,F\, D^{m}_{\mathrm{NaCl}}\, C^{m}_{co}}{\delta^m\,(2t^* - 1)}, \qquad D^m_{\mathrm{NaCl}} = \frac{2 D^m_{\mathrm{Na^+}} D^m_{\mathrm{Cl^-}}}{D^m_{\mathrm{Na^+}}+D^m_{\mathrm{Cl^-}}} \tag{S-ilim}
 $$
 
-This is meant to be the Strathmann co-ion-limited estimate. **Unverified:** the form is taken from [R] Eq 24, which wrongly labels it as Lugo's; it must be checked against Strathmann et al. (1997), *J. Membr. Sci.* 125, 123 (Lugo ref. 62, not yet in Zotero). $\bar C_{salt}$ is the salt (Na⁺ or Cl⁻) co-ion concentration in the BPM layers from Donnan at the A and B faces.
+[V: Strathmann et al. 1997, *J. Membr. Sci.* 125, 123, Eqs 24, 29–32, Lugo ref. 62.] Strathmann gets $i_{lim}$ by setting the salt concentration in the BPM transition region to zero in Eq 32. That requires $c^{mtr} = X$ in Eqs 30–31, which gives S-ilim. The symbols are:
+
+- $\delta^m$: thickness of **one** monopolar layer (not the whole BPM).
+- $C^m_{co} = c^{mb}_{\mathrm{Na^+}} - X$: the Donnan **co-ion** concentration in the layer at its outer surface (L3 with Eq 27).
+- $t^*$: the counter-ion transport number of the layer.
+- $D^m_{\mathrm{NaCl}}$: the salt diffusion coefficient in the layers.
+
+Check: Strathmann's Fig 12 example ($X = 1.5$ M, $c^b = 0.5$ M, $\delta^m = 100$ µm, $t^* = 0.99$, $D = 7\times10^{-11}$ m² s⁻¹) gives 20.8 A m⁻² from S-ilim. Strathmann reports 2.09 mA cm⁻² (20.9 A m⁻²).
+
+Two choices remain [P]:
+
+- Strathmann treats a symmetric BPM. For our asymmetric layers (Table 1), evaluate S-ilim with each layer's own properties and co-ion concentration, and take the smaller value (the layer that depletes first). The alternative is the average.
+- $t^*$ comes from L4 applied to the layer. Strathmann doesn't define $D_{\mathrm{NaCl}}$; the harmonic mean above is the standard binary-salt (Nernst–Hartley) diffusivity.
+
+The form previously taken from [R] Eq 24, $i_{lim} = D^{sol} F\,\bar C/(\ell_{BPM}/2)$, is **not** Strathmann's: it uses solution diffusivity and bulk concentration and drops $(2t^*-1)$.
 
 Then the BPM salt leakage is $t^{BPM}_{salt} = \min(1, i_{lim}/i)$, smoothed. The non-salt share is $t^{BPM}_{\mathrm{H^+}} = t^{BPM}_{\mathrm{OH^-}} = 1 - t^{BPM}_{salt}$. The salt share splits between cations and anions. **Direction (corrected):** cations move toward the cathode and anions toward the anode. The BPM sits as base | AEL | CEL | acid with the anode on the base side. So salt leakage carries:
 
@@ -356,7 +370,20 @@ $$
 J^m_{\mathrm{H_2O}} = \underbrace{\sum_j n_{h,j}\,J^{m}_{j}}_{\text{electro-osmosis}} \;-\; \underbrace{\frac{\rho_w}{M_{\mathrm{H_2O}}} L_{pm}\,(\pi_{\text{an}} - \pi_{\text{cath}})}_{\text{osmosis, toward higher }\pi}
 $$
 
-in mol m⁻² s⁻¹, using the Section 2 direction convention. Hydration numbers $n_h$: Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1. **Unverified:** these come from [R] §3.1, which attributes them to Lugo, but Lugo prints no values. A published source is needed (candidate: Marcus, Lugo ref. 33). Two notes:
+in mol m⁻² s⁻¹, using the Section 2 direction convention.
+
+**Hydration numbers.** Lugo prints no values; it cites Marcus [33] for ion properties. The values in [R] (Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1) do **not** match Marcus (2015, *Ions in Solution and their Solvation*, Wiley). Marcus's infinite-dilution values (Tables 4.7–4.9) are:
+
+| Ion | Diffraction (Table 4.7) | QM-MM first shell (Table 4.8) | Electrostriction / compressibility / entropy (Table 4.9) |
+|---|---|---|---|
+| Na⁺ | 4–8 | 5.4 | 2.9 / 3.9 / 3.0 |
+| Cl⁻ | 5.3–8 | 5.6 | 1.7 / 2.1 / 2.3 |
+| H⁺ | 3.1–4 (as H₃O⁺) | – | 2.6 / – / 4.0 |
+| OH⁻ | – | 3.7 | 2.3 / 6.6 / 5.9 |
+
+Marcus also notes that hydration numbers fall at high concentration as the shells overlap (his Eq 4.42). That matters at 3.7 M. Proposal (decision D17): use one consistent set, the Table 4.9 electrostriction column (Na⁺ 2.9, Cl⁻ 1.7, H⁺ 2.6, OH⁻ 2.3), as fixed parameters. The alternative is the QM-MM first-shell values (Na⁺ 5.4, Cl⁻ 5.6, OH⁻ 3.7, H⁺ ≈ 3–4). These only affect water transport, i.e. the tank volumes in SI Fig C1, which can be used to pick between them.
+
+Note:
 
 - Using the total ion flux (migration plus diffusion) for electro-osmosis is a choice. The alternative is migration only (decision D13).
 
@@ -433,6 +460,7 @@ The membrane-phase concentrations use the bulk channel concentration at the same
 | D14 | Flow-path geometry of the bench stack | Back-calculated from velocity (Section 8) |
 | D15 | Current distribution along $x$ in constant-current mode | Uniform $i$ (Section 9) |
 | D16 | Molality for McCleskey with MCAS constant density | Compute $m_j$ from $C_j$ and the water mass fraction at $\rho = 1000$ kg m⁻³, or add a NaCl density correlation |
+| D17 | Hydration numbers for electro-osmosis | Marcus 2015 Table 4.9 electrostriction set (Na⁺ 2.9, Cl⁻ 1.7, H⁺ 2.6, OH⁻ 2.3); alternative QM-MM first shell (5.5) |
 
 ---
 
@@ -555,7 +583,8 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 - ~~Ledingham et al. [24] for the BPM selectivity factor (D8).~~ Done: like-charge selectivity (5.4), BPM resistance (5.6).
 - Refs [83, 84] read; they don't explain an additive thermal voltage (D10). Default 0.3 V from Fig 3a.
 - Your sign-off on D1–D15 before Phase 2.
-- **Still to verify against published sources** (see Section 13): hydration numbers (5.5), the Strathmann $i_{lim}$ form (5.4), the spacer Sherwood correlation (5.7), and $D^{sol}_{\mathrm{H_2O}}$ (4.5). Adding Strathmann et al. 1997 (Lugo ref. 62), Culcasi et al. 2022 (ref. 22), Marcus (ref. 33) and Mills 1973 to Zotero would let me check them.
+- **Still to verify** (see Section 13): the spacer Sherwood correlation (5.7). It needs Culcasi et al. 2020, *Appl. Energy* 277, 115576 (Lugo ref. 21), https://doi.org/10.1016/j.apenergy.2020.115576. Until then $R_{DBL}$ is off by default, a departure from Lugo's Eq 9 that should be closed before validation.
+- Decision D17 (hydration-number set, 5.5).
 
 ---
 
@@ -571,15 +600,15 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 | Co-ion concentration $C_{co} = C_{ct} - X$ | §4.2 | Eq 13 | Verified: Ledingham 2024 *Desalination* Eqs 18–19 |
 | Transport number at average membrane concentration | §4.3 | Eq 14 | Re-labelled as our own choice [P] |
 | $R_m = \ell_m/\kappa_m$ | §4.4 | Eq 16 | Replaced by Lugo's cited source, Ledingham 2024 *Desalination* Eq 23 |
-| $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ | §4.5 | §4.7 | Standard value; **to verify** (Mills 1973) |
+| $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ | §4.5 | §4.7 | Verified: 2.299×10⁻⁹ m² s⁻¹ at 25 °C (Mills 1973) |
 | Eq 7 migration as $t$ at two faces of one membrane | §4.6 | Eqs 18–20 | Rejected (D4) |
 | $D^{sol}_j$ of Na⁺, Cl⁻, H⁺, OH⁻ | §5.1 | §3.1 | Verified within 1 % against McCleskey 2012 λ⁰ via Nernst–Einstein |
-| Sherwood correlation coefficients | §5.7 | Eqs 46–47 | **To verify** against Culcasi 2022 |
+| Sherwood correlation coefficients | §5.7 | Eqs 46–47 | Not in Culcasi 2022, which defers to Culcasi 2020 (*Appl. Energy*). **To verify** there |
 | $E_{\mathrm{BPM}}$ from ΔpH | §5.9 | Eq 48 | Verified: Li et al. 2021 Eq 11 (Lugo ref. 83) |
-| $i_{lim}$ "Lugo empirical estimate" | §5.4 | Eq 24 | Not in Lugo. **To verify** against Strathmann 1997 |
+| $i_{lim}$ "Lugo empirical estimate" | §5.4 | Eq 24 | Not in Lugo, and not Strathmann's form. Replaced by Strathmann 1997 Eqs 24, 29–32 (S-ilim), checked against his Fig 12 example |
 | BPM transport numbers 0.01 / 0.99 | §5.4 | Eqs 25–28 | Not used: no source found. Replaced by Ledingham like-charge selectivity |
 | H⁺ generation $i/F$ plus CEL migration | §5.4 | Eqs 35–38 | Not used (double count). Replaced by Ledingham *CEJ* Eq 29, $J_{BPM} = i/F$ |
-| Hydration numbers Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | §5.5 | §3.1 | Lugo prints none. **To verify** (Marcus, Lugo ref. 33) |
+| Hydration numbers Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | §5.5 | §3.1 | Lugo prints none, and they don't match Marcus 2015. Replaced by Marcus Table 4.9 values (D17) |
 | Water from splitting supplied half from each side | §5.5 | Eq 32 | Re-labelled as our assumption [P] |
 | $\theta_w$, $X_{cc}$ from IEC with dry density | §5.11 | Eqs 7–8 | Not used; replaced by the water-uptake form [P] |
 
