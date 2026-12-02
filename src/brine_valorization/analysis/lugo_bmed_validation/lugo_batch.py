@@ -190,6 +190,11 @@ def set_inlets(u, tanks, warm_start=True, temperature=None):
             cv.properties.initialize(outlvl=idaeslog.ERROR)
 
 
+# Share of the stack Joule heat that heats the liquid. Calibrated: 0.25 gives
+# 38.9 C at 180 min, the temperature implied by Lugo's Fig 3b ERS-resistance
+# trend (McCleskey kappa(T) of 0.37 M Na2SO4), and R_BPM(180)/R_BPM(15) = 0.77
+# against Lugo's 0.74. Peng et al. (2024) has no heat-loss term (fraction 1).
+HEAT_FRACTION = 0.25
 SUPPLY_VOLTAGE_MAX = 30.0  # V, Lugo Section 2.1 (NICE-POWER 30 V-30 A supply)
 
 
@@ -249,7 +254,7 @@ def record(u, tanks, t_s, temperature=TEMPERATURE):
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
-        heat_fraction=None, **config):
+        heat_fraction=HEAT_FRACTION, **config):
     """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
     the tanks and stack share one temperature, heated by that fraction of the
     stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
@@ -341,16 +346,18 @@ if __name__ == "__main__":
                    "default: model value, 6.7 nm)")
     p.add_argument("--salt-v0", type=float, default=None,
                    help="initial salt tank volume, L (Table 1: 2)")
-    p.add_argument("--heat-fraction", type=float, default=None,
+    p.add_argument("--heat-fraction", type=float, default=HEAT_FRACTION,
                    help="fraction of the stack Joule heat that heats the "
-                   "liquid (1 = no losses); omit for an isothermal batch")
+                   "liquid (1 = no losses; default 0.25, calibrated)")
+    p.add_argument("--isothermal", action="store_true",
+                   help="no heat balance: batch stays at 24 C")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
         hydration=a.hydration,
         transition_thickness=None if a.transition is None else a.transition * 1e-9,
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
-        heat_fraction=a.heat_fraction,
+        heat_fraction=None if a.isothermal else a.heat_fraction,
         iem_transport_ions=IEMTransportIons[a.tn_ions],
         bpm_salt_split=BPMSaltSplit[a.bpm_split],
         bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])

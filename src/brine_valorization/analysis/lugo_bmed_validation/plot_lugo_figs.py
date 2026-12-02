@@ -85,12 +85,15 @@ def fig3(d, label, outdir):
         ax.plot(tt, sel(k), color=color, label=name)
     ax.axhline(4.0, color=TEXT2, lw=1, ls=":", label="V_el = 4 V")
     # Lugo Fig 3a, read off the figure (equations doc Section 10)
-    ax.annotate("Lugo: V_applied ≈ 17.5→14.5 V,\nV_cell ≈ 9.5→6 V, V_m ≈ 4–4.5 V",
+    ax.annotate("Lugo model (15→180 min): V_applied ≈ 17.5→14.6 V,\nV_cell ≈ 9.5→6.0 V, V_m ≈ 4–4.5 V",
                 xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
     ax.set_ylim(0, None)
     ax.set_xlabel("Time (min)")
     ax.set_ylabel("Voltage (V)")
-    ax.set_title(f"Stack voltages (Fig 3a), ξ_H⁺ = {label}", color=TEXT, loc="left")
+    title = f"Stack voltages (Fig 3a), ξ_H⁺ = {label}"
+    if "T_C" in d:
+        title += f"\nliquid {sel('T_C')[0]:.0f} → {sel('T_C')[-1]:.0f} °C"
+    ax.set_title(title, color=TEXT, loc="left")
     ax.legend(loc="center right", fontsize=9)
 
     ax = axes[1]
@@ -101,7 +104,8 @@ def fig3(d, label, outdir):
         ax.plot(tt, vals, color=color, label=name)
     ax.plot(tt, sol, color=TEXT2, lw=1.5, ls="--", label="solutions (3 channels)")
     ax.plot(tt, sel("R_DBL_sum"), color=TEXT2, lw=1.5, ls=":", label="DBLs (6 faces)")
-    ax.annotate("Lugo: BPM ≈ 1.4→1.0e-3, CEM ≈ 7→5e-4,\nAEM ≈ 4→2e-4 Ω m²",
+    ax.annotate("Lugo model (15→180 min): BPM ≈ 1.35→1.0e-3, CEM ≈ 7.3→4.7e-4,\n"
+                "AEM ≈ 3.8→1.6e-4, CEM@ERS ≈ 9→5.5e-4 Ω m²",
                 xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
     ax.set_yscale("log")
     ax.set_xlabel("Time (min)")
