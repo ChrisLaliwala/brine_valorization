@@ -134,7 +134,7 @@ This keeps Lugo's $16\pi^4$. Replacing it with $16\pi^2$ (the pure Bjerrum-lengt
 | 40 | 1.6–2.6 | 0.20–0.08 |
 | 78 (water) | 0.43–0.68 | 0.65–0.51 |
 
-**Proposal:** implement P-L2 with $\varepsilon_m$ as a fixed parameter per membrane. Pick it so $D^m_{\mathrm{Na^+}}/D^{sol}_{\mathrm{Na^+}}$ is in the usual IEM range (about 0.05–0.2), or calibrate it against Fig 2b (base channel), which Lugo says is insensitive to the H⁺ adjustment. I'll check P-L2 against Fan et al. (2022) if I can access it.
+**Proposal:** implement P-L2 with $\varepsilon_m$ as a fixed parameter per membrane, default $\varepsilon_r = 60$ (see the Fan check above). As a sanity check, Fan's fitted values ($\ln(D^m/D^{sol}) = b - A z^2$, their Eq 4b and Table 1) give $D^m/D^{sol} = 0.031$–$0.045$ for monovalent counter-ions in three commercial CEMs; our CEM with $\varepsilon_r = 60$ gives about 0.02. If needed, $\varepsilon_m$ can be calibrated against Fig 2b (base channel), which Lugo says is insensitive to the H⁺ adjustment.
 
 **Proton-leakage calibration [L §3.1] (decision D2).** Lugo multiplies $D^m_{\mathrm{H^+}}$ in the AEM only. The text has two readings:
 
