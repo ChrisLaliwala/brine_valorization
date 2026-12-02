@@ -1,0 +1,197 @@
+"""Tests for the Lugo et al. (2026) BMED stack model (lugo_bmed.py)."""
+
+import pytest
+
+from pyomo.environ import (
+    ConcreteModel,
+    assert_optimal_termination,
+    value,
+)
+from pyomo.util.check_units import assert_units_consistent
+
+from idaes.core import FlowsheetBlock
+from idaes.core.util.model_statistics import degrees_of_freedom
+import idaes.core.util.scaling as iscale
+
+from watertap.core.solvers import get_solver
+from watertap.property_models.multicomp_aq_sol_prop_pack import (
+    MCASParameterBlock,
+    ActivityCoefficientModel,
+    DensityCalculation,
+)
+
+from brine_valorization.unit_models.lugo_bmed import (
+    LugoBMED,
+    TransportNumberBasis,
+    mccleskey_conductivity,
+)
+
+IONS = ["Na_+", "Cl_-", "H_+", "OH_-"]
+MW = {"H2O": 18.015e-3, "Na_+": 22.99e-3, "Cl_-": 35.45e-3, "H_+": 1.008e-3, "OH_-": 17.007e-3}
+CHARGE = {"Na_+": 1, "Cl_-": -1, "H_+": 1, "OH_-": -1}
+# Table 1 flowrates (m3/s)
+FLOW = {"salt": 1.5e-5, "acid": 1.25e-5, "base": 1.5e-5}
+# Mid-batch state (mol/m3), roughly Lugo Fig 2 at ~45 min
+MID = {
+    "salt": {"Na_+": 3000, "Cl_-": 3000, "H_+": 50, "OH_-": 1e-4},
+    "acid": {"Na_+": 20, "Cl_-": 1020, "H_+": 1000, "OH_-": 1e-8},
+    "base": {"Na_+": 1020, "Cl_-": 20, "H_+": 1e-8, "OH_-": 1000},
+}
+# Start of the batch (Table 1)
+START = {
+    "salt": {"Na_+": 3756, "Cl_-": 3756, "H_+": 1e-4, "OH_-": 1e-4},
+    "acid": {j: 1e-4 for j in IONS},
+    "base": {j: 1e-4 for j in IONS},
+}
+
+
+def build(conc, finite_elements=2, trace_scaling=None, **kwargs):
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.props = MCASParameterBlock(
+        solute_list=IONS,
+        mw_data=MW,
+        charge=CHARGE,
+        activity_coefficient_model=ActivityCoefficientModel.ideal,
+        density_calculation=DensityCalculation.constant,
+    )
+    m.fs.unit = LugoBMED(
+        property_package=m.fs.props, finite_elements=finite_elements, **kwargs
+    )
+    u = m.fs.unit
+    for ch in ["salt", "acid", "base"]:
+        port = getattr(u, f"inlet_{ch}")
+        port.temperature[0].fix(297.15)
+        port.pressure[0].fix(101325)
+        q = FLOW[ch]
+        for j, c in conc[ch].items():
+            port.flow_mol_phase_comp[0, "Liq", j].fix(c * q)
+        water_mass = 1000 * q - sum(c * MW[j] * q for j, c in conc[ch].items())
+        port.flow_mol_phase_comp[0, "Liq", "H2O"].fix(water_mass / MW["H2O"])
+    for j in IONS:
+        m.fs.props.set_default_scaling("flow_mol_phase_comp", 1e2, index=("Liq", j))
+    m.fs.props.set_default_scaling("flow_mol_phase_comp", 1, index=("Liq", "H2O"))
+    if trace_scaling:
+        # Minority H+/OH- are ~K_w/C after recombination; give them large
+        # scaling factors so IPOPT resolves them.
+        for ch, j in [("acid", "OH_-"), ("base", "H_+"), ("salt", "OH_-"), ("salt", "H_+")]:
+            for sb in getattr(u, ch).properties.values():
+                iscale.set_scaling_factor(sb.flow_mol_phase_comp["Liq", j], trace_scaling)
+    iscale.calculate_scaling_factors(m)
+    return m
+
+
+def total_flow(u, j, end):
+    x = u.salt.length_domain.first() if end == "in" else u.salt.length_domain.last()
+    return sum(
+        value(getattr(u, ch).properties[0, x].flow_mol_phase_comp["Liq", j])
+        for ch in ["salt", "acid", "base"]
+    )
+
+
+@pytest.mark.core
+def test_mccleskey_conductivity():
+    # Equations doc 5.2 table, 24 C (mS/cm -> S/m is /10)
+    assert mccleskey_conductivity({"Na_+": 1, "Cl_-": 1}, 24) == pytest.approx(8.3, rel=0.02)
+    assert mccleskey_conductivity({"H_+": 1, "Cl_-": 1}, 24) == pytest.approx(34.0, rel=0.02)
+    assert mccleskey_conductivity({"Na_+": 1, "OH_-": 1}, 24) == pytest.approx(17.7, rel=0.02)
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_build_dof_units():
+    m = build(MID, finite_elements=1)
+    u = m.fs.unit
+    assert degrees_of_freedom(m) == 0
+    assert_units_consistent(m)
+    for ch in ["salt", "acid", "base"]:
+        assert hasattr(u, f"inlet_{ch}") and hasattr(u, f"outlet_{ch}")
+    # Mackie-Meares structure, Table 1 membranes
+    assert value(u.fixed_charge["CEM"]) == pytest.approx(7400, rel=1e-6)
+    assert value(u.water_volume_fraction["CEM"]) == pytest.approx(0.2966, rel=1e-3)
+
+
+@pytest.fixture(scope="module")
+def solved_mid():
+    m = build(MID, finite_elements=2)
+    m.fs.unit.initialize()
+    res = get_solver().solve(m)
+    assert_optimal_termination(res)
+    return m
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_solve_mid_batch(solved_mid):
+    u = solved_mid.fs.unit
+    x1 = u.salt.length_domain.last()
+    c = lambda ch, j: value(getattr(u, ch).properties[0, x1].conc_mol_phase_comp["Liq", j])
+    # Acid and base are produced; salt is depleted
+    assert c("acid", "H_+") > MID["acid"]["H_+"]
+    assert c("base", "OH_-") > MID["base"]["OH_-"]
+    assert c("salt", "Na_+") < MID["salt"]["Na_+"]
+    # Recombination keeps the minority ion at ~K_w / C
+    assert c("acid", "OH_-") < 1e-3
+    assert c("base", "H_+") < 1e-3
+    # Voltages: V_m ~ 4 V (Fig 3a); applied voltage is the sum of its parts
+    assert 3.0 < value(u.voltage_membrane[0]) < 5.0
+    assert value(u.voltage_applied[0]) == pytest.approx(
+        value(u.voltage_cell[0] + u.voltage_membrane[0] + u.electrode_voltage), rel=1e-9
+    )
+    # Current efficiencies are fractions
+    assert 0 < value(u.current_efficiency_acid[0]) < 1
+    assert 0 < value(u.current_efficiency_base[0]) < 1
+    # BPM is far above its limiting current, so salt leakage is small
+    assert 0 < value(u.bpm_salt_trans_num[0, x1]) < 0.1
+    u.report()
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_charge_diagnostics_reported(solved_mid):
+    u = solved_mid.fs.unit
+    x1 = u.salt.length_domain.last()
+    # Lugo's uncoupled fluxes are not electroneutral (equations doc, Section 11):
+    # the diagnostics must show it.
+    q = [abs(value(u.charge_flux_into_channel[0, x1, ch])) for ch in ["salt", "acid", "base"]]
+    assert max(q) > 1.0  # A/m2
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_membrane_average_conserves_ions():
+    """With one transport number per membrane every membrane flux leaves one
+    channel and enters the next, so Na+, Cl- and (H+ - OH-) are conserved over
+    the three channels and the net charge entering the stack is zero."""
+    m = build(MID, finite_elements=2, transport_number_basis=TransportNumberBasis.membrane_average)
+    u = m.fs.unit
+    u.initialize()
+    res = get_solver().solve(m)
+    assert_optimal_termination(res)
+    for j in ["Na_+", "Cl_-"]:
+        assert total_flow(u, j, "out") == pytest.approx(total_flow(u, j, "in"), rel=1e-6)
+    d_in = total_flow(u, "H_+", "in") - total_flow(u, "OH_-", "in")
+    d_out = total_flow(u, "H_+", "out") - total_flow(u, "OH_-", "out")
+    assert d_out == pytest.approx(d_in, abs=1e-9)
+    for x in u.salt.length_domain:
+        net = sum(value(u.charge_flux_into_channel[0, x, ch]) for ch in ["salt", "acid", "base"])
+        assert net == pytest.approx(0, abs=1e-6)
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_solve_batch_start_lumped():
+    """Start of the batch (Table 1): acid and base nearly ion-free."""
+    m = build(START, finite_elements=1, trace_scaling=1e8)
+    u = m.fs.unit
+    u.initialize()
+    res = get_solver().solve(m)
+    assert_optimal_termination(res)
+    x1 = u.salt.length_domain.last()
+    # One pass at 600 A/m2 makes tens of mol/m3 of acid and base
+    h = value(u.acid.properties[0, x1].conc_mol_phase_comp["Liq", "H_+"])
+    oh = value(u.base.properties[0, x1].conc_mol_phase_comp["Liq", "OH_-"])
+    assert 10 < h < 100
+    assert 10 < oh < 100
+    # Nearly ion-free channels give a very large solution resistance
+    assert value(u.voltage_applied[0]) > 1e3

@@ -1,6 +1,6 @@
 # Equation derivation and decisions: `lugo_bmed`
 
-**Status: Phase 1 complete; decisions D1–D18 approved (2026-12-02).** This file lists the equations the unit model `unit_models/lugo_bmed.py` implements, and why. It was written before the code and is kept as the permanent record of the derivation. It has three jobs:
+**Status: Phase 1 complete; decisions D1–D18 approved (2026-12-02). Phase 2 implementation notes in Section 14; D19 needs sign-off.** This file lists the equations the unit model `unit_models/lugo_bmed.py` implements, and why. It was written before the code and is kept as the permanent record of the derivation. It has three jobs:
 
 1. Record the equations Lugo et al. (2026) actually print (Eqs 1–14), together with Table 1 and the SI data.
 2. List everything else needed to close the model: equations Lugo only cites, and the closure proposed for each one.
@@ -36,6 +36,7 @@ Source tags used throughout:
 11. [Known charge-balance weaknesses of the Lugo formulation](#11-known-charge-balance-weaknesses-of-the-lugo-formulation)
 12. [Open items](#12-open-items)
 13. [Source audit of the [R] notes](#13-source-audit-of-the-r-notes)
+14. [Phase 2 implementation notes](#14-phase-2-implementation-notes)
 
 ---
 
@@ -648,4 +649,39 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 | Hydration numbers Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | §5.5 | §3.1 | Lugo prints none, and they don't match Marcus 2015. Replaced by Marcus Table 4.9 values (D17) |
 | Water from splitting supplied half from each side | §5.5 | Eq 32 | Re-labelled as our assumption [P] |
 | $\theta_w$, $X_{cc}$ from IEC with dry density | §5.11 | Eqs 7–8 | Not used; replaced by the water-uptake form [P] |
+
+---
+
+## 14. Phase 2 implementation notes
+
+These are the changes and additions made while coding `lugo_bmed.py`. Each is marked [P] unless stated otherwise.
+
+**D19 (new, needs sign-off): where the transport numbers are evaluated.** This changes the L4 proposal in 4.3, which used one transport number per membrane from its face-average concentrations. That choice is infeasible at the Table 1 start.
+
+- The Na⁺ co-ion concentration in the AEM at the salt face is about 2,000 mol m⁻³, so $t^{AEM}_{\mathrm{Na^+}} \approx 0.09$.
+- Migration then pulls Na⁺ out of the acid toward the salt at $0.09\,i/F$ even though the acid holds almost no Na⁺.
+- The acid Na⁺ (and base Cl⁻) flows go negative.
+- The model reports a locally infeasible point at the start-of-batch inlet. It solves at the mid-batch state only because the acid there already holds 20 mol m⁻³ of Na⁺.
+
+This is a consequence of the uncoupled flux (Section 11, item 1). The code therefore has a config option, `transport_number_basis`:
+
+| Option | Meaning | Property |
+|---|---|---|
+| `channel_face` (default) | Each channel uses the transport numbers of its two bounding membranes, evaluated at the Donnan concentrations of the face touching that channel. This is the literal reading of Lugo's "$t_{j,m}$ of the specific ion within the IEMs present in the channel of focus" | Feasible: migration out of a channel scales with what that channel holds. Migration is **not conserved across a membrane**. The loss is reported as `membrane_flux_imbalance` |
+| `membrane_average` | The original 4.3 proposal | Conserves ions across each membrane, but is infeasible at the batch start |
+
+Both options keep D4: the migration term of a channel is the difference between its two membranes.
+
+**Implementation choices:**
+
+- **Recombination (D12)** is written as $C_{\mathrm{H^+}} + C_{\mathrm{OH^-}} = \sqrt{(C_{\mathrm{H^+}} - C_{\mathrm{OH^-}})^2 + 4K_w}$, in mol m⁻³ made dimensionless. It is algebraically identical to $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = K_w$ for non-negative concentrations, and its Jacobian stays O(1) when one ion is trace. It applies at every point except the inlet. It is a config option, `has_recombination`, on by default.
+  - Initialization solves first without recombination, then with it.
+  - The minority ion ends up near $K_w/C \approx 10^{-11}$ mol m⁻³. At the batch start, IPOPT needs large scaling factors on those flows (1e8 in the tests).
+- **Log-mean resistances.** Ledingham Eq 23 (IEMs) and the DBL resistance are both $\int_0^\ell dy/\kappa(y)$ with $\kappa$ linear in $y$. Both are evaluated by 5-point Gauss–Legendre quadrature. This is smooth, has no 0/0 at $\kappa_1 = \kappa_2$, and is accurate to better than 0.1 % for $\kappa_2/\kappa_1 \lesssim 10$. It under-predicts the DBL resistance at the batch start, where the acid and base face ratios reach about $10^5$; that only affects the first-step voltage.
+- **DBL (D18) in mixed channels.** The polarization is computed for the total counter-ion concentration of the facing membrane, with $t_m$ = the counter-ion share of the membrane (1 for the BPM layers) and $t_{sol}$ = the counter-ion share of $D_jC_j$ in solution. The surface conductivity is $\kappa_b\,c_s/c_b$. Each channel uses one binary diffusivity (NaCl, HCl, NaOH, Nernst–Hartley) in $k_m$ and $Sc$. The kinematic viscosity is $0.91\times10^{-6}$ m² s⁻¹.
+- **End CEM facing the ERS.** $R = \ell_{CEM}/\kappa$, with $\kappa$ from L5 using only the Na⁺ counter-ion at the Donnan concentration for 740 mol m⁻³ Na⁺. $\kappa_{ERS}$ comes from McCleskey for 0.74 m Na⁺ / 0.37 m SO₄²⁻ at 24 °C (about 7.5 S m⁻¹) and is a fixed variable.
+- **Voltage.** In constant-current mode nothing depends on the voltage, so the stack voltages are Expressions (trapezoid length averages), not Vars. As a Var with an equality constraint, the voltage could not be converged at the batch start, where $V \approx 10^5$ V.
+- **BPM osmosis** uses $L_{p}$ of the two layers in series. BPM electro-osmosis is $\sum n_h J$ of the leaked salt ions only.
+- **Inlet water flow.** MCAS with constant density counts solute mass in the volume. To get the Table 1 flowrates, set $\dot n_{\mathrm{H_2O}} = (
+ho Q - \sum_j C_j M_j Q)/M_{\mathrm{H_2O}}$.
 
