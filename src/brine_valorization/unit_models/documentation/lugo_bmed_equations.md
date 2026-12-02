@@ -1,12 +1,12 @@
-# Equation reference: `lugo_bmed` (preliminary)
+# Equation derivation and decisions: `lugo_bmed`
 
-**Status: Phase 1 draft (2026-12-02).** This file lists the equations the new unit model `unit_models/lugo_bmed.py` will implement, before any code exists. It has three jobs:
+**Status: Phase 1 complete; decisions D1–D18 approved (2026-12-02).** This file lists the equations the unit model `unit_models/lugo_bmed.py` implements, and why. It was written before the code and is kept as the permanent record of the derivation. It has three jobs:
 
 1. Record the equations Lugo et al. (2026) actually print (Eqs 1–14), together with Table 1 and the SI data.
 2. List everything else needed to close the model: equations Lugo only cites, and the closure proposed for each one.
 3. List every interpretation choice where the paper is ambiguous, so they can be reviewed before coding.
 
-After the model is validated (Phase 4), this file becomes the final reference. Each equation will get its Pyomo constraint name and line range in `lugo_bmed.py`, in the same format as [`claude_docs/Bipolar_and_Electrodialysis_1D_nmsu_equations.md`](../../../../claude_docs/Bipolar_and_Electrodialysis_1D_nmsu_equations.md).
+The code reference is a **separate file** in this directory, `lugo_bmed_documentation.md`, written in Phase 4 after the model is validated. It maps each equation to its Pyomo constraint name and line range in `lugo_bmed.py`, in the same format as [`claude_docs/Bipolar_and_Electrodialysis_1D_nmsu_equations.md`](../../../../claude_docs/Bipolar_and_Electrodialysis_1D_nmsu_equations.md). This file stays as the derivation record and is not overwritten.
 
 Source tags used throughout:
 
