@@ -357,7 +357,7 @@ Then the BPM salt leakage is $t^{BPM}_{salt} = \min(1, i_{lim}/i)$, smoothed. Th
 
 An earlier draft of this section had both directions reversed.
 
-$f_{\mathrm{Na}}$ follows Ledingham's like-charge selectivity idea: $f_{\mathrm{Na}} = D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} / (D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} + D^{BPM}_{\mathrm{Cl^-}}\bar C_{\mathrm{Cl^-}})$, using the co-ion concentrations in the layers the ions must cross (Na⁺ in the AEL at the B face, Cl⁻ in the CEL at the A face). There is an option to fix it at 0.5. [R] Eqs 25–28 use 0.01/0.99, but I can't trace that to any source.
+$f_{\mathrm{Na}}$ follows Ledingham's like-charge selectivity idea: $f_{\mathrm{Na}} = D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} / (D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} + D^{BPM}_{\mathrm{Cl^-}}\bar C_{\mathrm{Cl^-}})$, using the co-ion concentrations in the layers the ions must cross (Na⁺ in the AEL at the B face, Cl⁻ in the CEL at the A face). There is an option to fix it at 0.5. [R] Eqs 25–28 use 0.01/0.99; this is Culcasi et al. 2022 Eqs 6–11 (Lugo ref [22]). It is available as `bpm_salt_split = culcasi` (correction added in Phase 3; see the validation doc).
 
 **Water splitting:** H⁺ flux into A $= t^{BPM}_{\mathrm{H^+}}\, i/F$ and OH⁻ flux into B $= t^{BPM}_{\mathrm{OH^-}}\, i/F$. This avoids adding both a generation term $i/F$ and a separate CEL migration term for H⁺ (a double count that appears in [R] Eqs 35–38). It matches Ledingham et al. 2024 (*Chem. Eng. J.*) Eq 29, $J_{BPM} = i/F$ [V]. At $i \gg i_{lim}$ this reduces to Lugo's "$i/F$ water splitting".
 
@@ -644,7 +644,7 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 | Sherwood correlation coefficients | §5.7 | Eqs 46–47 | Not found in Culcasi 2020 or 2022. Replaced by Lugo's own source, Fidaleo & Moresi 2005 (Eq 17, Tables 3 and 5) (D18) |
 | $E_{\mathrm{BPM}}$ from ΔpH | §5.9 | Eq 48 | Verified: Li et al. 2021 Eq 11 (Lugo ref. 83) |
 | $i_{lim}$ "Lugo empirical estimate" | §5.4 | Eq 24 | Not in Lugo, and not Strathmann's form. Replaced by Strathmann 1997 Eqs 24, 29–32 (S-ilim), checked against his Fig 12 example |
-| BPM transport numbers 0.01 / 0.99 | §5.4 | Eqs 25–28 | Not used: no source found. Replaced by Ledingham like-charge selectivity |
+| BPM transport numbers 0.01 / 0.99 | §5.4 | Eqs 25–28 | Source is Culcasi et al. 2022 Eqs 6–11 (Lugo ref [22]); the earlier "no source found" was wrong. Option `bpm_salt_split = culcasi`; default stays Ledingham like-charge selectivity |
 | H⁺ generation $i/F$ plus CEL migration | §5.4 | Eqs 35–38 | Not used (double count). Replaced by Ledingham *CEJ* Eq 29, $J_{BPM} = i/F$ |
 | Hydration numbers Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | §5.5 | §3.1 | Lugo prints none, and they don't match Marcus 2015. Replaced by Marcus Table 4.9 values (D17) |
 | Water from splitting supplied half from each side | §5.5 | Eq 32 | Re-labelled as our assumption [P] |
