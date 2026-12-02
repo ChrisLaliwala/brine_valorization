@@ -171,13 +171,29 @@ $$
 
 Proposal [P]: use the average of the two face concentrations $\langle C^m_j\rangle$, as in [R] Eq 14. By construction $\sum_j t^m_j = 1$ in each monopolar membrane. This applies to the AEM and CEM. The BPM uses the closure in Section 5.4 instead, because Lugo computes its transport numbers from $i_{lim}$ rather than from Eq 4.
 
-### 4.4 Membrane conductivity [L Eq 5]
+### 4.4 Membrane conductivity [L Eq 5] and IEM resistance [via L ref 63]
 
 $$
-\kappa_m = \frac{F^2}{RT}\sum_j z_j^2 D^m_j \langle C^m_j\rangle, \qquad R_m = \frac{\ell_m}{\kappa_m} \tag{L5}
+\kappa_m = \frac{F^2}{RT}\sum_j z_j^2 D^m_j C^m_j \tag{L5}
 $$
 
-Lugo's Eq 5 is missing $D^m_j$ as printed. It is needed for units (S m⁻¹) and is present in the Nernst–Einstein relation that Eq 5 is based on, so the version above restores it. Proposal: apply L5 to the AEM, the CEM and both BPM layers (CEL and AEL) using their Table 1 properties. Then $R_{\mathrm{BPM}} = R_{\mathrm{CEL}} + R_{\mathrm{AEL}}$; see Section 5.6 for the interlayer.
+Printed as above (with $D^m_j$), the Nernst–Einstein (Einstein–Smoluchowski) membrane conductivity.
+
+**Resistance.** Lugo does not print an equation for $R_m$. It says only that "the resistance of the IEMs (assuming it applies to the IELs as well) can be calculated as a function of the membrane conductivity, as presented in Ref. [63]". Ref. [63] is Ledingham et al. (2024), *Desalination* 576, 117386, Eqs 20–23:
+
+- evaluate L5 at each membrane face with that face's Donnan concentrations, giving $\kappa_{m1}$ and $\kappa_{m2}$;
+- assume $\kappa$ varies linearly across the thickness;
+- integrate the resistors in series, $R_m = \int_0^{\ell_m} dy/\kappa_m(y)$.
+
+This gives
+
+$$
+R_m = \frac{\ell_m \ln(\kappa_{m2}/\kappa_{m1})}{\kappa_{m2} - \kappa_{m1}} \tag{L-Rm, Ledingham Eq 23}
+$$
+
+Ledingham notes that a simple average of the face conductivities is not sufficient, because resistance is the reciprocal of conductivity. $R_m = \ell_m/\kappa_m$ ([R] Eq 16) is the limit $\kappa_{m1} \to \kappa_{m2}$. It can be well off for the AEM, which sits between concentrated salt and dilute acid.
+
+**Proposal:** implement L-Rm for the AEM and CEM. Write it in a form that stays well defined as $\kappa_{m1} \to \kappa_{m2}$, e.g. $R_m = \ell_m / \kappa_{lm}$ with the logarithmic mean $\kappa_{lm} = (\kappa_{m2}-\kappa_{m1})/\ln(\kappa_{m2}/\kappa_{m1})$, smoothed near equality. The BPM layers use Ledingham's BPM Eq 28 instead (Section 5.6).
 
 ### 4.5 Osmotic permeability [L Eq 6]
 
