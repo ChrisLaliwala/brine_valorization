@@ -118,6 +118,13 @@ $$
 O = \frac{\theta\, e^4 \,(N_A X_{cc})^{2/3}}{16\pi^4\,(\varepsilon_0\varepsilon_m)^2\,(kT)^2} \tag{P-L2}
 $$
 
+**Confirmed against Fan et al. (2022), Eq 3b** (read from the PDF in the Zotero library). Fan writes $A = \theta e^4 N_A^{2/3} (c^m_{fix})^{2/3} / (16\pi^4 \varepsilon^2 k_B^2 T^2)$ with $\varepsilon = \varepsilon_0\varepsilon_r$, which is exactly P-L2. Two details from Fan matter here:
+
+- $c^m_{fix}$ is the fixed charge **per volume of swollen membrane**, not per volume of sorbed water. In terms of the water-based $X_{cc}$ of Section 5.11, $c^m_{fix} = \theta_w X_{cc}$. Donnan (L3) keeps the water-based $X_{cc}$.
+- The fitted effective dielectric constants for three commercial CEMs are $\varepsilon_r = 51$–$74$, with $c^m_{fix} = 1.7$–$2.2$ M and $A = 0.34$–$0.69$. P-L2 reproduces Fan's $A$ values within 2 %.
+
+**Proposal:** default $\varepsilon_r = 60$ for all membranes, as a parameter. The table below (computed with water-based $X_{cc}$ before this check) overstates $O$; with Fan's swollen-membrane basis and $\varepsilon_r \approx 60$, $O \approx 0.3$–$0.7$.
+
 This keeps Lugo's $16\pi^4$. Replacing it with $16\pi^2$ (the pure Bjerrum-length form) makes $O$ about 10× larger. P-L2 is extremely sensitive to $\varepsilon_m$, and Lugo never gives a value. With $X_{cc} = 3000$–$6000$ mol m⁻³ and $T = 297$ K:
 
 | $\varepsilon_m$ | $O$ (P-L2) | $e^{-O}$ |
@@ -354,7 +361,7 @@ The membrane-phase concentrations use the bulk channel concentration at the same
 
 | ID | Question | Proposal |
 |---|---|---|
-| D1 | Eq 2 notation: $kT^2$ and $\varepsilon_m$ | Read as $(kT)^2$ and $\varepsilon_0\varepsilon_m$ (P-L2); $\varepsilon_m$ is a parameter to calibrate |
+| D1 | Eq 2 notation: $kT^2$ and $\varepsilon_m$ | Read as $(kT)^2$ and $\varepsilon_0\varepsilon_m$ (P-L2), confirmed by Fan et al. 2022 Eq 3b. Fixed charge on swollen-membrane basis $c^m_{fix} = \theta_w X_{cc}$; $\varepsilon_r = 60$ default (Fan: 51–74) |
 | D2 | H⁺ leakage factor: ×1.95 or ×20? | Parameter $\xi_{\mathrm{H^+}}$; test both against Table A1 |
 | D3 | Donnan (Eq 3) in mixed channels | Total counter-ion, then a proportional split (4.2) |
 | D4 | Meaning of $t_{m_1} - t_{m_2}$ in Eq 7 | The two membranes bounding the channel (P-L7) |
@@ -487,7 +494,7 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 ## 12. Open items
 
 - **McCleskey (2012) conductivity coefficients** for Na⁺, Cl⁻, H⁺, OH⁻ (D6). Can you provide the paper or its coefficient table? Otherwise I fall back to Nernst–Einstein.
-- **Fan et al. (2022)** for the correct form of Eq 2 (D1).
+- ~~Fan et al. (2022) for the correct form of Eq 2 (D1).~~ Done: confirmed from the Zotero copy.
 - **Ledingham et al. [24]** for the BPM OH⁻/Cl⁻ selectivity factor (D8).
 - **Refs [83, 84]** for the thermal voltage (D10).
 - Your sign-off on D1–D15 before Phase 2.
