@@ -234,7 +234,12 @@ def test_lugo_replica_switches():
         value(getattr(u, ch).properties[0, x1].conc_mol_phase_comp["Liq", "Na_+"])
         for ch in ["acid", "base"]
     )
-    ilim = value(u.diffusivity_channel_salt["salt"]) * 96485.33 * c_na / 3e-4
+    ilim = (
+        value(u.diffusivity_channel_salt["salt"] * u.diffusivity_temperature_factor[0, x1])
+        * 96485.33
+        * c_na
+        / 3e-4
+    )
     assert value(u.bpm_limiting_current[0, x1]) == pytest.approx(ilim, rel=1e-4)
     # Transition layer (default on, 2l = 6.7 nm calibrated to Lugo Fig 3b):
     # R_tr = RT/F^2 * 2l / ((D_H + D_OH) sqrt(K_w))
@@ -242,8 +247,30 @@ def test_lugo_replica_switches():
     x = m0.fs.unit.salt.length_domain.last()
     u1 = build(MID, finite_elements=1).fs.unit
     temp = value(u1.salt.properties[0, x].temperature)
-    r_tr = 8.314462618 * temp / 96485.33212**2 * 6.7e-9 / ((9.31e-9 + 5.27e-9) * 1e-4)
+    r_tr = (
+        8.314462618 * temp / 96485.33212**2 * 6.7e-9 / ((9.31e-9 + 5.27e-9) * 1e-4)
+        / value(u1.diffusivity_temperature_factor[0, x])
+    )
     assert value(u1.resistance_bpm[0, x] - m0.fs.unit.resistance_bpm[0, x]) == pytest.approx(
         r_tr, rel=1e-6
     )
     assert value(u1.resistance_bpm[0, x]) == pytest.approx(1.35e-3, rel=0.05)
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_temperature_dependent_diffusivity():
+    """Stokes-Einstein scaling with the Laliberte (2009) water viscosity."""
+    m = build(MID, finite_elements=1)
+    u = m.fs.unit
+    x = u.salt.length_domain.last()
+    for sb in (u.salt.properties[0, x], u.acid.properties[0, x], u.base.properties[0, x]):
+        sb.temperature.set_value(298.15)
+    assert value(u.diffusivity_temperature_factor[0, x]) == pytest.approx(1, abs=1e-12)
+    for sb in (u.salt.properties[0, x],):
+        sb.temperature.set_value(313.15)
+    # 25 -> 40 C: (313.15/298.15) * eta(25)/eta(40) = 1.050 * 0.8904/0.6527
+    f = value(u.diffusivity_temperature_factor[0, x])
+    assert f == pytest.approx(313.15 / 298.15 * 0.8904 / 0.6527, rel=2e-3)
+    off = build(MID, finite_elements=1, has_temperature_dependence=False)
+    assert value(off.fs.unit.diffusivity_temperature_factor[0, x]) == 1

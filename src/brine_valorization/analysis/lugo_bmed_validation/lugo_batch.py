@@ -30,6 +30,7 @@ from watertap.property_models.multicomp_aq_sol_prop_pack import (
     DensityCalculation,
 )
 
+from heat_capacity import cp_solution, tank_electrolytes
 from brine_valorization.unit_models.lugo_bmed import (
     LugoBMED,
     TransportNumberBasis,
@@ -151,8 +152,8 @@ def build_model(leak, finite_elements, basis, hydration="culcasi2020",
     return m
 
 
-def set_inlets(u, tanks, warm_start=True):
-    """Fix the stack inlets to the tank compositions.
+def set_inlets(u, tanks, warm_start=True, temperature=None):
+    """Fix the stack inlets to the tank compositions (and temperature).
 
     With ``warm_start`` the previous solution along each channel is shifted by
     the change in its inlet flows and the property blocks are re-solved, which
@@ -161,6 +162,11 @@ def set_inlets(u, tanks, warm_start=True):
     for ch in CHANNELS:
         cv = getattr(u, ch)
         port = getattr(u, f"inlet_{ch}")
+        if temperature is not None:
+            port.temperature[0].fix(temperature)
+            if warm_start:
+                for sb in cv.properties.values():
+                    sb.temperature.set_value(temperature)
         tank = tanks[ch]
         q_over_v = FLOW[ch] / tank.volume
         x0 = cv.length_domain.first()
@@ -184,15 +190,41 @@ def set_inlets(u, tanks, warm_start=True):
             cv.properties.initialize(outlvl=idaeslog.ERROR)
 
 
-def record(u, tanks, t_s):
+SUPPLY_VOLTAGE_MAX = 30.0  # V, Lugo Section 2.1 (NICE-POWER 30 V-30 A supply)
+
+
+def joule_heat(u):
+    """Ohmic heat of the stack main circuit, W: I^2 R_cell = I (V_cell - V_t)
+    (Peng et al. 2024 Appendix D, Eqs D1-D2, summed over compartments and
+    membranes; ducts and slots neglected as in Lugo Section 2.2.1).
+
+    The ohmic voltage is capped at the supply's 30 V: in the first minutes the
+    nearly ion-free acid and base give V ~ 1e5 V, which a 30 V supply cannot
+    deliver."""
+    v_ohm = value(u.voltage_cell[0] - u.thermal_voltage)
+    return value(u.current[0]) * min(v_ohm, SUPPLY_VOLTAGE_MAX)
+
+
+def heat_capacity_total(tanks, temperature):
+    """Sum of m Cp over the three tanks, J/K (Laliberte 2009 Eqs 9-12)."""
+    tc = temperature - 273.15
+    total = 0.0
+    for tank in tanks.values():
+        masses = tank_electrolytes(tank.n, MW["H2O"])
+        total += sum(masses.values()) * cp_solution(masses, tc) * 1e3
+    return total
+
+
+def record(u, tanks, t_s, temperature=TEMPERATURE):
     x1 = u.salt.length_domain.last()
     xs = list(u.salt.length_domain)
-    row = {"t_min": t_s / 60}
+    row = {"t_min": t_s / 60, "T_C": temperature - 273.15}
     for ch in CHANNELS:
         row[f"V_{ch}_L"] = tanks[ch].volume * 1e3
         for j in IONS:
             row[f"{ch}_{j}"] = tanks[ch].conc(j)
         row[f"{ch}_netcharge"] = sum(CHARGE[j] * tanks[ch].conc(j) for j in IONS)
+    row["Q_joule_W"] = joule_heat(u)
     row["V_applied"] = value(u.voltage_applied[0])
     row["V_cell"] = value(u.voltage_cell[0])
     row["V_m"] = value(u.voltage_membrane[0])
@@ -217,7 +249,11 @@ def record(u, tanks, t_s):
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
-        **config):
+        heat_fraction=None, **config):
+    """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
+    the tanks and stack share one temperature, heated by that fraction of the
+    stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
+    keeps the batch isothermal at TEMPERATURE."""
     m = build_model(leak, finite_elements, basis, hydration,
                     transition_thickness, **config)
     u = m.fs.stack
@@ -231,9 +267,11 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
     dt = dt_min * 60
     nsteps = int(round(t_end_min / dt_min))
     tic = wallclock.time()
+    temp = TEMPERATURE
     for k in range(nsteps + 1):
         t_s = k * dt
-        set_inlets(u, tanks, warm_start=k > 0)
+        set_inlets(u, tanks, warm_start=k > 0,
+                   temperature=temp if heat_fraction is not None else None)
         if k == 0:
             u.initialize(outlvl=idaeslog.WARNING)
             res = solver.solve(m)
@@ -243,22 +281,27 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
                 m.solutions.load_from(res)
             else:
                 print(f"  step at t={t_s/60:.1f} min: warm start failed, re-initializing")
-                set_inlets(u, tanks, warm_start=False)
+                set_inlets(u, tanks, warm_start=False,
+                           temperature=temp if heat_fraction is not None else None)
                 u.initialize(outlvl=idaeslog.WARNING)
                 res = solver.solve(m)
         if not check_optimal_termination(res):
             raise RuntimeError(f"Stack solve failed at t = {t_s/60:.1f} min")
-        rows.append(record(u, tanks, t_s))
+        rows.append(record(u, tanks, t_s, temp))
         if verbose and (k % 15 == 0):
             r = rows[-1]
             print(
                 f"t={r['t_min']:6.1f} min  H+acid={r['acid_H_+']:8.1f}  "
                 f"OH-base={r['base_OH_-']:8.1f}  V={r['V_applied']:10.2f}  "
+                f"T={r['T_C']:5.1f} C  "
                 f"[{wallclock.time()-tic:.0f} s]",
                 flush=True,
             )
         if k == nsteps:
             break
+        # Forward-Euler heat balance on the well-mixed liquid inventory
+        if heat_fraction is not None:
+            temp += heat_fraction * joule_heat(u) * dt / heat_capacity_total(tanks, temp)
         # Forward-Euler tank update: tank gains outlet, loses inlet
         for ch in CHANNELS:
             cv = getattr(u, ch)
@@ -298,12 +341,16 @@ if __name__ == "__main__":
                    "default: model value, 6.7 nm)")
     p.add_argument("--salt-v0", type=float, default=None,
                    help="initial salt tank volume, L (Table 1: 2)")
+    p.add_argument("--heat-fraction", type=float, default=None,
+                   help="fraction of the stack Joule heat that heats the "
+                   "liquid (1 = no losses); omit for an isothermal batch")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
         hydration=a.hydration,
         transition_thickness=None if a.transition is None else a.transition * 1e-9,
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
+        heat_fraction=a.heat_fraction,
         iem_transport_ions=IEMTransportIons[a.tn_ions],
         bpm_salt_split=BPMSaltSplit[a.bpm_split],
         bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])

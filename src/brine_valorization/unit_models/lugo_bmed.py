@@ -386,6 +386,19 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         ),
     )
 
+    CONFIG.declare(
+        "has_temperature_dependence",
+        ConfigValue(
+            default=True,
+            domain=Bool,
+            description="Scale the 25 C solution diffusivities, the kinematic "
+            "viscosity and the ERS conductivity with temperature (Lugo 2.2.1)",
+            doc="D(T) = D(25 C) (T/T_ref) eta_w(T_ref)/eta_w(T) (Stokes-Einstein), "
+            "nu(T) = nu(25 C) eta_w(T)/eta_w(T_ref), with the water viscosity "
+            "of Laliberte (2009) Eq 6.",
+        ),
+    )
+
     # ------------------------------------------------------------------
     def build(self):
         super().build()
@@ -743,6 +756,45 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         def _temperature(t, x):
             return self.salt.properties[t, x].temperature
 
+        has_td = self.config.has_temperature_dependence
+
+        def _eta_water(tc):
+            """Water viscosity in mPa s, Laliberte (2009) Eq 6; tc in deg C."""
+            return (tc + 246) / ((0.05594 * tc + 5.2842) * tc + 137.37)
+
+        @self.Expression(
+            time,
+            xdom,
+            doc="D(T)/D(T_ref) of solution species (Stokes-Einstein, T_ref = 25 C)",
+        )
+        def diffusivity_temperature_factor(b, t, x):
+            if not has_td:
+                return 1
+            temp = _temperature(t, x)
+            tc = (temp - 273.15 * pyunits.K) / pyunits.K
+            return temp / (298.15 * pyunits.K) * _eta_water(25.0) / _eta_water(tc)
+
+        _ers = {"Na_+": 0.74, "SO4_2-": 0.37}  # mol/kg, 0.37 M Na2SO4 (Table 1)
+
+        @self.Expression(
+            time,
+            xdom,
+            doc="kappa_ERS(T)/kappa_ERS(24 C) from McCleskey (2012); "
+            "ers_conductivity is the 24 C value",
+        )
+        def ers_conductivity_temperature_factor(b, t, x):
+            if not has_td:
+                return 1
+            tc = (_temperature(t, x) - 273.15 * pyunits.K) / pyunits.K
+            return mccleskey_conductivity(_ers, tc) / mccleskey_conductivity(_ers, 24.0)
+
+        @self.Expression(time, xdom, doc="eta_w(T)/eta_w(T_ref)")
+        def viscosity_temperature_factor(b, t, x):
+            if not has_td:
+                return 1
+            tc = (_temperature(t, x) - 273.15 * pyunits.K) / pyunits.K
+            return _eta_water(tc) / _eta_water(25.0)
+
         @self.Expression(
             time, xdom, self.membrane_set, doc="Mackie-Meares obstruction O (P-L2)"
         )
@@ -775,6 +827,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             th = b.water_volume_fraction[m]
             d = (
                 b.diffusivity_solution[j]
+                * b.diffusivity_temperature_factor[t, x]
                 * (th / (2 - th)) ** 2
                 * exp(-b.obstruction_factor[t, x, m] * b.charge[j] ** 2)
             )
@@ -960,6 +1013,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                 0.2
                 * th
                 * b.diffusivity_water
+                * b.diffusivity_temperature_factor[t, x]
                 / ((1 - th) * b.membrane_thickness[m])
                 * b.mw_water
                 / (b.dens_water * R * _temperature(t, x))
@@ -1015,7 +1069,11 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                 c_na = 0.5 * (conc("acid", t, x, "Na_+") + conc("base", t, x, "Na_+"))
                 l_bpm = b.membrane_thickness["AEL"] + b.membrane_thickness["CEL"]
                 return pyunits.convert(
-                    b.diffusivity_channel_salt["salt"] * F * c_na / (l_bpm / 2),
+                    b.diffusivity_channel_salt["salt"]
+                    * b.diffusivity_temperature_factor[t, x]
+                    * F
+                    * c_na
+                    / (l_bpm / 2),
                     to_units=pyunits.A / pyunits.m**2,
                 )
             return smooth_min(
@@ -1273,7 +1331,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                     / (b.diffusivity_membrane[t, x, "AEL", "OH_-"] * b.fixed_charge["AEL"])
                     + b.membrane_thickness["CEL"]
                     / (b.diffusivity_membrane[t, x, "CEL", "H_+"] * b.fixed_charge["CEL"])
-                    + transition
+                    + transition / b.diffusivity_temperature_factor[t, x]
                 ),
                 to_units=pyunits.ohm * pyunits.m**2,
             )
@@ -1311,8 +1369,11 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
 
         @self.Expression(time, xdom, self.channel_set, doc="Sherwood number")
         def sherwood(b, t, x, ch):
-            re = b.velocity[t, x, ch] * b.hydraulic_diameter / b.kinematic_viscosity
-            sc = b.kinematic_viscosity / b.diffusivity_channel_salt[ch]
+            nu = b.kinematic_viscosity * b.viscosity_temperature_factor[t, x]
+            re = b.velocity[t, x, ch] * b.hydraulic_diameter / nu
+            sc = nu / (
+                b.diffusivity_channel_salt[ch] * b.diffusivity_temperature_factor[t, x]
+            )
             return (
                 b.sherwood_coefficient
                 * re**b.sherwood_re_exponent
@@ -1338,7 +1399,11 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                 t_mem = sum(tnum(t, x, m, ch, k) for k in ct)
             else:
                 t_mem = 1
-            km = b.diffusivity_channel_salt[ch] / b.dbl_thickness[t, x, ch]
+            km = (
+                b.diffusivity_channel_salt[ch]
+                * b.diffusivity_temperature_factor[t, x]
+                / b.dbl_thickness[t, x, ch]
+            )
             dc = (t_mem - t_sol) * b.current_density[t] / (F * km)
             if (m, ch) in _DEPLETING_FACES:
                 return smooth_max(1 - dc / cb, 1e-2, 1e-4)
@@ -1370,7 +1435,9 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             return b.num_triplets * b.resistance_triplet[t, x] + 2 * (
                 b.resistance_cem_ers[t, x]
                 + pyunits.convert(
-                    b.shadow_factor * b.spacer_thickness / b.ers_conductivity,
+                    b.shadow_factor
+                    * b.spacer_thickness
+                    / (b.ers_conductivity * b.ers_conductivity_temperature_factor[t, x]),
                     to_units=pyunits.ohm * pyunits.m**2,
                 )
             )
