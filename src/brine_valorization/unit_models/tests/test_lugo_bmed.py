@@ -202,7 +202,7 @@ def test_solve_batch_start_lumped():
 
 @pytest.mark.core
 @pytest.mark.component
-def test_lugo_replica_switches(solved_mid):
+def test_lugo_replica_switches():
     """Lugo-replica options: salt-ion transport numbers, Culcasi BPM split,
     bulk-salt BPM limiting current and the BPM transition layer."""
     m = build(
@@ -211,7 +211,6 @@ def test_lugo_replica_switches(solved_mid):
         iem_transport_ions=IEMTransportIons.salt_ions,
         bpm_salt_split=BPMSaltSplit.culcasi,
         bpm_limiting_current=BPMLimitingCurrent.bulk_salt,
-        has_bpm_transition_resistance=True,
     )
     u = m.fs.unit
     assert degrees_of_freedom(m) == 0
@@ -237,6 +236,14 @@ def test_lugo_replica_switches(solved_mid):
     )
     ilim = value(u.diffusivity_channel_salt["salt"]) * 96485.33 * c_na / 3e-4
     assert value(u.bpm_limiting_current[0, x1]) == pytest.approx(ilim, rel=1e-4)
-    # Transition layer: Strathmann 2l = 2.7 nm adds ~4.9e-4 ohm m2
-    ref = value(solved_mid.fs.unit.resistance_bpm[0, x1])
-    assert value(u.resistance_bpm[0, x1]) - ref == pytest.approx(4.9e-4, rel=0.03)
+    # Transition layer (default on, 2l = 6.7 nm calibrated to Lugo Fig 3b):
+    # R_tr = RT/F^2 * 2l / ((D_H + D_OH) sqrt(K_w))
+    m0 = build(MID, finite_elements=1, has_bpm_transition_resistance=False)
+    x = m0.fs.unit.salt.length_domain.last()
+    u1 = build(MID, finite_elements=1).fs.unit
+    temp = value(u1.salt.properties[0, x].temperature)
+    r_tr = 8.314462618 * temp / 96485.33212**2 * 6.7e-9 / ((9.31e-9 + 5.27e-9) * 1e-4)
+    assert value(u1.resistance_bpm[0, x] - m0.fs.unit.resistance_bpm[0, x]) == pytest.approx(
+        r_tr, rel=1e-6
+    )
+    assert value(u1.resistance_bpm[0, x]) == pytest.approx(1.35e-3, rel=0.05)

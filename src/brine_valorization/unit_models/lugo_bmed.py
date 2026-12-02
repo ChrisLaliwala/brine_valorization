@@ -379,7 +379,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
     CONFIG.declare(
         "has_bpm_transition_resistance",
         ConfigValue(
-            default=False,
+            default=True,
             domain=Bool,
             description="Add the resistance of the BPM transition layer "
             "(Strathmann et al. 1997 Eqs 1-5; Lugo Section 2.2.4)",
@@ -518,10 +518,14 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         )
         self.hydration_number = Param(
             self.ion_set,
-            initialize={"Na_+": 2.9, "Cl_-": 1.7, "H_+": 2.6, "OH_-": 2.3},
+            # Culcasi et al. 2020 Eq 16 (Lugo ref [21]): 1 for H+ and OH-,
+            # 6 for Na+ and 8 for Cl- (from Han et al. 2015). Lugo-replica
+            # default; D17's Marcus 2015 values were Na 2.9, Cl 1.7, H 2.6,
+            # OH 2.3 (validation doc, replica screen).
+            initialize={"Na_+": 6, "Cl_-": 8, "H_+": 1, "OH_-": 1},
             mutable=True,
             units=pyunits.dimensionless,
-            doc="Hydration numbers, Marcus 2015 Table 4.9 (D17)",
+            doc="Hydration numbers (Culcasi 2020, Lugo ref [21])",
         )
         self.diffusivity_water = Param(
             initialize=2.299e-9,
@@ -680,11 +684,12 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             doc="Co-ion share of a BPM layer's salt current (Culcasi 2022 Eqs 6-7)",
         )
         self.bpm_transition_thickness = Var(
-            initialize=2.7e-9,
+            initialize=6.7e-9,
             bounds=(0, 1e-6),
             units=pyunits.m,
-            doc="Total thickness 2*l of the BPM transition layer "
-            "(Strathmann et al. 1997: 2.7 nm)",
+            doc="Total thickness 2*l of the BPM transition layer; calibrated "
+            "to Lugo Fig 3b (R_BPM = 1.35e-3 ohm m2 at 15 min). Strathmann et "
+            "al. (1997) estimate 2.7 nm",
         )
         for v in (
             self.cell_length,
@@ -1239,6 +1244,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             )
 
         has_tr = self.config.has_bpm_transition_resistance
+        _C0 = pyunits.mol / pyunits.m**3  # keeps sqrt() dimensionless
         # Strathmann et al. (1997) Eqs 1-5: the transition region holds only
         # water-ionization H+ and OH- (C = sqrt(K_w) each), so
         # R_tr = 2l / kappa_tr, kappa_tr = F^2/(RT) (D_H + D_OH) sqrt(K_w).
@@ -1247,7 +1253,8 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             self.bpm_transition_thickness
             / (
                 (self.diffusivity_solution["H_+"] + self.diffusivity_solution["OH_-"])
-                * sqrt(self.water_ionization_constant)
+                * sqrt(self.water_ionization_constant / _C0**2)
+                * _C0
             )
             if has_tr
             else 0 * pyunits.m**2 * pyunits.s / pyunits.mol

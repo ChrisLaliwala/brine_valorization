@@ -101,18 +101,18 @@ class Tank:
 
 
 HYDRATION_SETS = {
-    # Marcus 2015 Table 4.9 electrostriction set (D17, model default)
+    # Culcasi et al. 2020 Eq 16 (Lugo ref [21]); model default
+    "culcasi2020": {"Na_+": 6, "Cl_-": 8, "H_+": 1, "OH_-": 1},
+    # Marcus 2015 Table 4.9 electrostriction set (D17)
     "marcus": {"Na_+": 2.9, "Cl_-": 1.7, "H_+": 2.6, "OH_-": 2.3},
-    # Values in the unreviewed [R] notes; tested only as a hypothesis for
-    # what Lugo's code used (not a verified source)
-    "R": {"Na_+": 6, "Cl_-": 8, "H_+": 1, "OH_-": 1},
 }
 
 
-def build_model(leak, finite_elements, basis, hydration="marcus",
+def build_model(leak, finite_elements, basis, hydration="culcasi2020",
                 transition_thickness=None, **config):
-    """Build the stack. ``config`` is passed to LugoBMED; a
-    ``transition_thickness`` (m) switches the BPM transition layer on."""
+    """Build the stack. ``config`` is passed to LugoBMED. ``transition_thickness``
+    (m) overrides the BPM transition layer; 0 switches it off, None keeps the
+    model default."""
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.props = MCASParameterBlock(
@@ -126,11 +126,11 @@ def build_model(leak, finite_elements, basis, hydration="marcus",
         property_package=m.fs.props,
         finite_elements=finite_elements,
         transport_number_basis=basis,
-        has_bpm_transition_resistance=transition_thickness is not None,
+        has_bpm_transition_resistance=transition_thickness != 0,
         **config,
     )
     u = m.fs.stack
-    if transition_thickness is not None:
+    if transition_thickness:
         u.bpm_transition_thickness.fix(transition_thickness)
     u.h_leakage_factor.fix(leak)
     for j, n in HYDRATION_SETS[hydration].items():
@@ -216,7 +216,7 @@ def record(u, tanks, t_s):
 
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
-        hydration="marcus", transition_thickness=None, salt_volume=None,
+        hydration="culcasi2020", transition_thickness=None, salt_volume=None,
         **config):
     m = build_model(leak, finite_elements, basis, hydration,
                     transition_thickness, **config)
@@ -286,7 +286,7 @@ if __name__ == "__main__":
         default="channel_face",
         choices=[b.name for b in TransportNumberBasis],
     )
-    p.add_argument("--hydration", default="marcus", choices=list(HYDRATION_SETS))
+    p.add_argument("--hydration", default="culcasi2020", choices=list(HYDRATION_SETS))
     p.add_argument("--tn-ions", default="all_ions",
                    choices=[b.name for b in IEMTransportIons])
     p.add_argument("--bpm-split", default="selectivity",
@@ -294,7 +294,8 @@ if __name__ == "__main__":
     p.add_argument("--bpm-ilim", default="strathmann",
                    choices=[b.name for b in BPMLimitingCurrent])
     p.add_argument("--transition", type=float, default=None,
-                   help="BPM transition-layer thickness 2l in nm (enables it)")
+                   help="BPM transition-layer thickness 2l in nm (0 = off; "
+                   "default: model value, 6.7 nm)")
     p.add_argument("--salt-v0", type=float, default=None,
                    help="initial salt tank volume, L (Table 1: 2)")
     p.add_argument("--out", default=None, help="CSV output path")
