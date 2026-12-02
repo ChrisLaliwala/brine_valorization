@@ -1,0 +1,264 @@
+"""
+Quasi-steady batch simulation of the Lugo et al. (2026) bench BMED experiment
+(Table 1) with the LugoBMED unit model, for comparison with Lugo Figs 2-3 and
+SI Table A1. Method: equations doc (documentation/lugo_bmed_equations.md),
+Section 10.
+
+Each time step:
+  1. set the stack inlets to the tank compositions (Table 1 flowrates),
+  2. solve the stack at steady state (warm-started from the previous step),
+  3. advance the well-mixed tanks with a forward-Euler step,
+     dn/dt = F_out - F_in, then re-equilibrate H+ + OH- <-> H2O in each tank.
+
+Usage:
+    python lugo_batch.py --leak 1.95 --out results_leak1.95.csv
+"""
+
+import argparse
+import csv
+import math
+import time as wallclock
+
+from pyomo.environ import ConcreteModel, check_optimal_termination, value
+from idaes.core import FlowsheetBlock
+import idaes.core.util.scaling as iscale
+import idaes.logger as idaeslog
+from watertap.core.solvers import get_solver
+from watertap.property_models.multicomp_aq_sol_prop_pack import (
+    MCASParameterBlock,
+    ActivityCoefficientModel,
+    DensityCalculation,
+)
+
+from brine_valorization.unit_models.lugo_bmed import (
+    LugoBMED,
+    TransportNumberBasis,
+)
+
+IONS = ["Na_+", "Cl_-", "H_+", "OH_-"]
+COMPS = ["H2O"] + IONS
+MW = {"H2O": 18.015e-3, "Na_+": 22.99e-3, "Cl_-": 35.45e-3, "H_+": 1.008e-3, "OH_-": 17.007e-3}
+CHARGE = {"Na_+": 1, "Cl_-": -1, "H_+": 1, "OH_-": -1}
+CHANNELS = ["salt", "acid", "base"]
+RHO = 1000.0  # kg/m3, MCAS constant density
+KW = 1e-8  # (mol/m3)^2
+
+# Lugo Table 1
+FLOW = {"salt": 1.5e-5, "acid": 1.25e-5, "base": 1.5e-5}  # m3/s
+VOLUME0 = {"salt": 2e-3, "acid": 1e-3, "base": 1e-3}  # m3
+CONC0 = {
+    "salt": {"Na_+": 3756, "Cl_-": 3756, "H_+": 1e-4, "OH_-": 1e-4},
+    "acid": {j: 1e-4 for j in IONS},
+    "base": {j: 1e-4 for j in IONS},
+}
+TEMPERATURE = 297.15  # 24 C
+CURRENT_DENSITY = 600  # A/m2
+
+# SI Table A1 (mol/m3)
+TABLE_A1 = {
+    "t_min": [0, 45, 90, 135, 180],
+    "acid_exp": [0, 705.5, 1242.3, 1513.5, 1772.2],
+    "acid_lugo": [0, 1009.6, 1480.1, 1691.2, 1770.8],
+    "base_exp": [0, 933.3, 1529.3, 1860.4, 1949.4],
+    "base_lugo": [0, 966.9, 1498.8, 1771.9, 1895.8],
+}
+
+
+class Tank:
+    """Well-mixed tank holding moles of each component."""
+
+    def __init__(self, volume, conc):
+        water = (RHO * volume - sum(c * MW[j] * volume for j, c in conc.items())) / MW["H2O"]
+        self.n = {"H2O": water}
+        self.n.update({j: c * volume for j, c in conc.items()})
+
+    @property
+    def volume(self):
+        return sum(self.n[k] * MW[k] for k in COMPS) / RHO
+
+    def conc(self, j):
+        return self.n[j] / self.volume
+
+    def equilibrate(self):
+        """Instantaneous H+ + OH- <-> H2O in the tank (stable quadratic root)."""
+        v = self.volume
+        ch, coh = self.n["H_+"] / v, self.n["OH_-"] / v
+        a = ch - coh
+        s = math.sqrt(a * a + 4 * KW)
+        if a >= 0:
+            ch_new = 0.5 * (a + s)
+            coh_new = KW / ch_new
+        else:
+            coh_new = 0.5 * (s - a)
+            ch_new = KW / coh_new
+        xi = (ch - ch_new) * v  # mol of water formed
+        self.n["H_+"] = ch_new * v
+        self.n["OH_-"] = coh_new * v
+        self.n["H2O"] += xi
+
+
+def build_model(leak, finite_elements, basis):
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.props = MCASParameterBlock(
+        solute_list=IONS,
+        mw_data=MW,
+        charge=CHARGE,
+        activity_coefficient_model=ActivityCoefficientModel.ideal,
+        density_calculation=DensityCalculation.constant,
+    )
+    m.fs.stack = LugoBMED(
+        property_package=m.fs.props,
+        finite_elements=finite_elements,
+        transport_number_basis=basis,
+    )
+    u = m.fs.stack
+    u.h_leakage_factor.fix(leak)
+    u.current_density.fix(CURRENT_DENSITY)
+    for ch in CHANNELS:
+        port = getattr(u, f"inlet_{ch}")
+        port.temperature[0].fix(TEMPERATURE)
+        port.pressure[0].fix(101325)
+    for j in IONS:
+        m.fs.props.set_default_scaling("flow_mol_phase_comp", 1e2, index=("Liq", j))
+    m.fs.props.set_default_scaling("flow_mol_phase_comp", 1, index=("Liq", "H2O"))
+    # Trace H+/OH- (see equations doc, Section 14)
+    for ch, j in [("acid", "OH_-"), ("base", "H_+"), ("salt", "OH_-"), ("salt", "H_+")]:
+        for sb in getattr(u, ch).properties.values():
+            iscale.set_scaling_factor(sb.flow_mol_phase_comp["Liq", j], 1e8)
+    iscale.calculate_scaling_factors(m)
+    return m
+
+
+def set_inlets(u, tanks, warm_start=True):
+    """Fix the stack inlets to the tank compositions.
+
+    With ``warm_start`` the previous solution along each channel is shifted by
+    the change in its inlet flows and the property blocks are re-solved, which
+    gives IPOPT a starting point close to the new solution.
+    """
+    for ch in CHANNELS:
+        cv = getattr(u, ch)
+        port = getattr(u, f"inlet_{ch}")
+        tank = tanks[ch]
+        q_over_v = FLOW[ch] / tank.volume
+        x0 = cv.length_domain.first()
+        for k in COMPS:
+            new = tank.n[k] * q_over_v
+            old = value(port.flow_mol_phase_comp[0, "Liq", k])
+            port.flow_mol_phase_comp[0, "Liq", k].fix(new)
+            if warm_start:
+                for x in cv.length_domain:
+                    if x == x0:
+                        continue
+                    v = cv.properties[0, x].flow_mol_phase_comp["Liq", k]
+                    if k in ("H_+", "OH_-"):
+                        # trace ions: keep the ratio to the inlet
+                        ratio = new / old if old > 0 else 1.0
+                        v.set_value(max(value(v) + (new - old), 0.0)
+                                    if value(v) > 10 * old else value(v) * ratio)
+                    else:
+                        v.set_value(max(value(v) + (new - old), 1e-20))
+        if warm_start:
+            cv.properties.initialize(outlvl=idaeslog.ERROR)
+
+
+def record(u, tanks, t_s):
+    x1 = u.salt.length_domain.last()
+    xs = list(u.salt.length_domain)
+    row = {"t_min": t_s / 60}
+    for ch in CHANNELS:
+        row[f"V_{ch}_L"] = tanks[ch].volume * 1e3
+        for j in IONS:
+            row[f"{ch}_{j}"] = tanks[ch].conc(j)
+        row[f"{ch}_netcharge"] = sum(CHARGE[j] * tanks[ch].conc(j) for j in IONS)
+    row["V_applied"] = value(u.voltage_applied[0])
+    row["V_cell"] = value(u.voltage_cell[0])
+    row["V_m"] = value(u.voltage_membrane[0])
+    row["R_cell"] = value(u.resistance_cell_avg[0])
+    row["R_AEM"] = value(u.resistance_membrane_avg[0, "AEM"])
+    row["R_CEM"] = value(u.resistance_membrane_avg[0, "CEM"])
+    row["R_BPM"] = value(u.resistance_bpm_avg[0])
+    row["R_CEM_ERS"] = value(u.resistance_cem_ers_avg[0])
+    for ch in CHANNELS:
+        row[f"R_sol_{ch}"] = value(u.resistance_solution_avg[0, ch])
+    row["R_DBL_sum"] = sum(value(v) for v in u.resistance_dbl_avg.values())
+    row["CE_acid"] = value(u.current_efficiency_acid[0])
+    row["CE_base"] = value(u.current_efficiency_base[0])
+    row["bpm_t_salt"] = value(u.bpm_salt_trans_num[0, x1])
+    for ch in CHANNELS:
+        row[f"chargeflux_{ch}"] = sum(
+            value(u.charge_flux_into_channel[0, x, ch]) for x in xs
+        ) / len(xs)
+    return row
+
+
+def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
+        basis=TransportNumberBasis.channel_face, out=None, verbose=True):
+    m = build_model(leak, finite_elements, basis)
+    u = m.fs.stack
+    solver = get_solver()
+    tanks = {ch: Tank(VOLUME0[ch], CONC0[ch]) for ch in CHANNELS}
+    x0, x1 = u.salt.length_domain.first(), u.salt.length_domain.last()
+    rows = []
+    dt = dt_min * 60
+    nsteps = int(round(t_end_min / dt_min))
+    tic = wallclock.time()
+    for k in range(nsteps + 1):
+        t_s = k * dt
+        set_inlets(u, tanks, warm_start=k > 0)
+        if k == 0:
+            u.initialize(outlvl=idaeslog.WARNING)
+            res = solver.solve(m)
+        else:
+            res = solver.solve(m, load_solutions=False)
+            if check_optimal_termination(res):
+                m.solutions.load_from(res)
+            else:
+                print(f"  step at t={t_s/60:.1f} min: warm start failed, re-initializing")
+                set_inlets(u, tanks, warm_start=False)
+                u.initialize(outlvl=idaeslog.WARNING)
+                res = solver.solve(m)
+        if not check_optimal_termination(res):
+            raise RuntimeError(f"Stack solve failed at t = {t_s/60:.1f} min")
+        rows.append(record(u, tanks, t_s))
+        if verbose and (k % 15 == 0):
+            r = rows[-1]
+            print(
+                f"t={r['t_min']:6.1f} min  H+acid={r['acid_H_+']:8.1f}  "
+                f"OH-base={r['base_OH_-']:8.1f}  V={r['V_applied']:10.2f}  "
+                f"[{wallclock.time()-tic:.0f} s]",
+                flush=True,
+            )
+        if k == nsteps:
+            break
+        # Forward-Euler tank update: tank gains outlet, loses inlet
+        for ch in CHANNELS:
+            cv = getattr(u, ch)
+            for kk in COMPS:
+                fin = value(cv.properties[0, x0].flow_mol_phase_comp["Liq", kk])
+                fout = value(cv.properties[0, x1].flow_mol_phase_comp["Liq", kk])
+                tanks[ch].n[kk] = max(tanks[ch].n[kk] + (fout - fin) * dt, 0.0)
+            tanks[ch].equilibrate()
+    if out:
+        with open(out, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
+    return rows
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--leak", type=float, default=1.0, help="H+ leakage factor xi_H+")
+    p.add_argument("--dt", type=float, default=1.0, help="time step, min")
+    p.add_argument("--tend", type=float, default=180.0, help="end time, min")
+    p.add_argument("--fe", type=int, default=5, help="finite elements")
+    p.add_argument(
+        "--basis",
+        default="channel_face",
+        choices=[b.name for b in TransportNumberBasis],
+    )
+    p.add_argument("--out", default=None, help="CSV output path")
+    a = p.parse_args()
+    run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out)

@@ -1,0 +1,128 @@
+"""
+Plot quasi-steady batch results of LugoBMED against Lugo et al. (2026)
+Figs 2-3 / SI Table A1.
+
+Usage:
+    python plot_lugo_figs.py --runs leak_1.csv:1 leak_1.95.csv:1.95 leak_20.csv:20 \
+        --fig3 leak_20.csv --outdir figs
+"""
+
+import argparse
+import csv
+import os
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+from lugo_batch import TABLE_A1
+
+# Reference categorical palette, slots 1-3 (validated all-pairs)
+SERIES = ["#257de0", "#f47230", "#00b894"]
+TEXT = "#191919"
+TEXT2 = "#666666"
+GRID = "#e5e5e5"
+
+plt.rcParams.update(
+    {
+        "font.size": 10,
+        "axes.edgecolor": TEXT2,
+        "axes.labelcolor": TEXT,
+        "xtick.color": TEXT2,
+        "ytick.color": TEXT2,
+        "axes.grid": True,
+        "grid.color": GRID,
+        "grid.linewidth": 0.6,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "lines.linewidth": 2,
+        "legend.frameon": False,
+    }
+)
+
+
+def load(path):
+    with open(path) as f:
+        rows = list(csv.DictReader(f))
+    return {k: [float(r[k]) for r in rows] for k in rows[0]}
+
+
+def fig2(runs, outdir):
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+    for ax, (key, col, title) in zip(
+        axes,
+        [("acid", "acid_H_+", "Acid tank H⁺ (Fig 2a/c)"),
+         ("base", "base_OH_-", "Base tank OH⁻ (Fig 2b/d)")],
+    ):
+        for (label, d), color in zip(runs, SERIES):
+            ax.plot(d["t_min"], d[col], color=color, label=f"this model, ξ_H⁺ = {label}")
+        ax.plot(TABLE_A1["t_min"], TABLE_A1[f"{key}_lugo"], "s--", color=TEXT2,
+                ms=8, lw=1.2, mfc="white", label="Lugo model (Table A1)")
+        ax.plot(TABLE_A1["t_min"], TABLE_A1[f"{key}_exp"], "o", color=TEXT,
+                ms=8, label="Experiment (Table A1)")
+        ax.set_title(title, color=TEXT, loc="left")
+        ax.set_xlabel("Time (min)")
+        ax.set_xlim(0, 180)
+    axes[0].set_ylabel("Concentration (mol m⁻³)")
+    axes[1].legend(loc="lower right", fontsize=9)
+    fig.tight_layout()
+    p = os.path.join(outdir, "fig2_concentrations.png")
+    fig.savefig(p, dpi=200)
+    return p
+
+
+def fig3(d, label, outdir):
+    t = d["t_min"]
+    keep = [i for i, x in enumerate(t) if x >= 15]  # Lugo Fig 3 starts at 15 min
+    tt = [t[i] for i in keep]
+    sel = lambda k: [d[k][i] for i in keep]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6))
+    ax = axes[0]
+    for (k, name), color in zip(
+        [("V_applied", "V_applied"), ("V_cell", "V_cell (R·i + V_t)"), ("V_m", "V_m")], SERIES
+    ):
+        ax.plot(tt, sel(k), color=color, label=name)
+    ax.axhline(4.0, color=TEXT2, lw=1, ls=":", label="V_el = 4 V")
+    # Lugo Fig 3a, read off the figure (equations doc Section 10)
+    ax.annotate("Lugo: V_applied ≈ 17.5→14.5 V,\nV_cell ≈ 9.5→6 V, V_m ≈ 4–4.5 V",
+                xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
+    ax.set_ylim(0, None)
+    ax.set_xlabel("Time (min)")
+    ax.set_ylabel("Voltage (V)")
+    ax.set_title(f"Stack voltages (Fig 3a), ξ_H⁺ = {label}", color=TEXT, loc="left")
+    ax.legend(loc="center right", fontsize=9)
+
+    ax = axes[1]
+    sol = [d["R_sol_salt"][i] + d["R_sol_acid"][i] + d["R_sol_base"][i] for i in keep]
+    for (vals, name), color in zip(
+        [(sel("R_BPM"), "BPM"), (sel("R_CEM"), "CEM"), (sel("R_AEM"), "AEM")], SERIES
+    ):
+        ax.plot(tt, vals, color=color, label=name)
+    ax.plot(tt, sol, color=TEXT2, lw=1.5, ls="--", label="solutions (3 channels)")
+    ax.plot(tt, sel("R_DBL_sum"), color=TEXT2, lw=1.5, ls=":", label="DBLs (6 faces)")
+    ax.annotate("Lugo: BPM ≈ 1.4→1.0e-3, CEM ≈ 7→5e-4,\nAEM ≈ 4→2e-4 Ω m²",
+                xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
+    ax.set_yscale("log")
+    ax.set_xlabel("Time (min)")
+    ax.set_ylabel("Areal resistance per triplet (Ω m²)")
+    ax.set_title("Resistances (Fig 3b)", color=TEXT, loc="left")
+    ax.legend(loc="lower right", fontsize=9)
+    fig.tight_layout()
+    fig.subplots_adjust(bottom=0.27)
+    p = os.path.join(outdir, "fig3_voltages_resistances.png")
+    fig.savefig(p, dpi=200)
+    return p
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--runs", nargs="+", required=True, help="csv:label ...")
+    a.add_argument("--fig3", required=True, help="csv:label for Fig 3")
+    a.add_argument("--outdir", default=".")
+    args = a.parse_args()
+    os.makedirs(args.outdir, exist_ok=True)
+    runs = [(r.split(":")[1], load(r.split(":")[0])) for r in args.runs]
+    f3path, f3label = args.fig3.split(":")
+    print(fig2(runs, args.outdir))
+    print(fig3(load(f3path), f3label, args.outdir))
