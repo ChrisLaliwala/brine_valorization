@@ -97,7 +97,16 @@ class Tank:
         self.n["H2O"] += xi
 
 
-def build_model(leak, finite_elements, basis):
+HYDRATION_SETS = {
+    # Marcus 2015 Table 4.9 electrostriction set (D17, model default)
+    "marcus": {"Na_+": 2.9, "Cl_-": 1.7, "H_+": 2.6, "OH_-": 2.3},
+    # Values in the unreviewed [R] notes; tested only as a hypothesis for
+    # what Lugo's code used (not a verified source)
+    "R": {"Na_+": 6, "Cl_-": 8, "H_+": 1, "OH_-": 1},
+}
+
+
+def build_model(leak, finite_elements, basis, hydration="marcus"):
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.props = MCASParameterBlock(
@@ -114,6 +123,8 @@ def build_model(leak, finite_elements, basis):
     )
     u = m.fs.stack
     u.h_leakage_factor.fix(leak)
+    for j, n in HYDRATION_SETS[hydration].items():
+        u.hydration_number[j] = n
     u.current_density.fix(CURRENT_DENSITY)
     for ch in CHANNELS:
         port = getattr(u, f"inlet_{ch}")
@@ -194,8 +205,9 @@ def record(u, tanks, t_s):
 
 
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
-        basis=TransportNumberBasis.channel_face, out=None, verbose=True):
-    m = build_model(leak, finite_elements, basis)
+        basis=TransportNumberBasis.channel_face, out=None, verbose=True,
+        hydration="marcus"):
+    m = build_model(leak, finite_elements, basis, hydration)
     u = m.fs.stack
     solver = get_solver()
     tanks = {ch: Tank(VOLUME0[ch], CONC0[ch]) for ch in CHANNELS}
@@ -259,6 +271,8 @@ if __name__ == "__main__":
         default="channel_face",
         choices=[b.name for b in TransportNumberBasis],
     )
+    p.add_argument("--hydration", default="marcus", choices=list(HYDRATION_SETS))
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
-    run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out)
+    run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
+        hydration=a.hydration)
