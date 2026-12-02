@@ -14,7 +14,8 @@ Source tags used throughout:
 |---|---|
 | **[L]** | Printed in Lugo et al. (2026), *J. Membr. Sci.* 742, 125113 |
 | **[L-SI]** | Lugo et al. (2026) supporting information (`claude_docs/Lugo2026_supplementary_info.docx`) |
-| **[R]** | `claude_docs/bmed_model_reference.pdf` (internal notes that combine Lugo with Culcasi et al.) |
+| **[R]** | `claude_docs/bmed_model_reference.pdf`: an unreviewed literature review by a collaborator. **Not authoritative.** Used only as a starting point; every item taken from it is checked against a published source (see the source audit below) |
+| **[V: …]** | Value or equation verified against the published source named |
 | **[C22]** | Culcasi et al. (2022), *Chem. Eng. J.* 437, 135317 (Lugo's ref. 22) |
 | **[P]** | Proposed here to close the model; not in Lugo. Needs your sign-off |
 
@@ -34,6 +35,7 @@ Source tags used throughout:
 10. [Validation case: Figs 2 and 3 (batch, quasi-steady)](#10-validation-case-figs-2-and-3-batch-quasi-steady)
 11. [Known charge-balance weaknesses of the Lugo formulation](#11-known-charge-balance-weaknesses-of-the-lugo-formulation)
 12. [Open items](#12-open-items)
+13. [Source audit of the [R] notes](#13-source-audit-of-the-r-notes)
 
 ---
 
@@ -41,7 +43,7 @@ Source tags used throughout:
 
 | Decision | Choice | Notes |
 |---|---|---|
-| Model type | Steady-state IDAES unit model, 1D along the flow path, three `ControlVolume1DBlock`s (salt, acid, base) | Running with one finite element gives the 0D (lumped) form, closest to Lugo's. [R] §1.3 says Lugo is 0D |
+| Model type | Steady-state IDAES unit model, 1D along the flow path, three `ControlVolume1DBlock`s (salt, acid, base) | Running with one finite element gives a lumped (0D) form. Lugo's paper does not say whether its stack model is lumped or discretized |
 | Species | Na⁺, Cl⁻, H⁺, OH⁻, H₂O (MCAS property package) | Lugo assumes divalent ions are removed upstream |
 | Temperature | Isothermal | Lugo tracks temperature rise. This is a known limitation, mostly affecting Fig 3 |
 | ERS (electrode rinse) channel | Resistance term in Eq 9 only | No fourth control volume |
@@ -53,7 +55,7 @@ Source tags used throughout:
 
 ## 2. Stack layout and sign conventions
 
-Lugo's Fig 1 gives no layout. The layout below follows [R] §1.1 and is the only one consistent with the ion directions in the paper:
+Lugo's Fig 1 gives no layout. The layout below is derived from the ion directions Lugo describes (cations to the cathode through the CEM into the base, anions to the anode through the AEM into the acid, H⁺/OH⁻ from the BPM). It is the only arrangement consistent with them, and it is the standard BMED triplet (e.g. Ledingham et al. 2024, *Chem. Eng. J.* 497, 154895, Fig 2):
 
 ```
 anode (+)                                                                   cathode (−)
@@ -138,7 +140,7 @@ This keeps Lugo's $16\pi^4$. Replacing it with $16\pi^2$ (the pure Bjerrum-lengt
 
 **Proton-leakage calibration [L §3.1] (decision D2).** Lugo multiplies $D^m_{\mathrm{H^+}}$ in the AEM only. The text has two readings:
 
-- "underpredicting … by 90–95 %" suggests the true value is $1/(1-0.95) = 20\times$ the Mackie–Meares value. [R] Eq 11 uses $\xi_{\mathrm{H^+}} = 20$.
+- "underpredicting … by 90–95 %" suggests the true value is $1/(1-0.95) = 20\times$ the Mackie–Meares value. ([R] Eq 11 uses 20 and attributes it to Lugo, but Lugo never prints a factor.)
 - "an increase of 95 % in the H⁺ diffusion coefficient" suggests $\times 1.95$.
 
 $$
@@ -153,7 +155,7 @@ $$
 C^m_{j} = \frac{X_{cc} + \sqrt{X_{cc}^2 + 4\,(C^{bulk}_i)^2}}{2} \tag{L3}
 $$
 
-Eq 3 is ideal Donnan equilibrium for a **single 1:1 salt**, and it gives the **counter-ion** concentration. The co-ion follows from electroneutrality inside the membrane, $C^m_{co} = C^m_{ct} - X_{cc}$ [R Eq 13]. Lugo doesn't say how it applies Eq 3 to the mixed acid (HCl + NaCl) and base (NaOH + NaCl) channels (decision D3). Proposal [P], applied at each membrane face using that face's bulk channel:
+Eq 3 is ideal Donnan equilibrium for a **single 1:1 salt**, and it gives the **counter-ion** concentration. The co-ion follows from electroneutrality inside the membrane, $C^m_{co} = C^m_{ct} - X_{cc}$ [V: Ledingham et al. 2024, *Desalination* 576, 117386, Eqs 18–19, which also give L3]. Lugo doesn't say how it applies Eq 3 to the mixed acid (HCl + NaCl) and base (NaOH + NaCl) channels (decision D3). Proposal [P], applied at each membrane face using that face's bulk channel:
 
 1. Use the total counter-ion equivalent concentration as $C^{bulk}$: $\sum_{\text{anions}} C_{j,s}$ for the AEM, $\sum_{\text{cations}} C_{j,s}$ for the CEM. Evaluate Eq 3 for the total membrane counter-ion concentration $C^m_{ct}$.
 2. Set the total co-ion concentration to $C^m_{co} = C^m_{ct} - X_{cc}$.
@@ -169,7 +171,7 @@ $$
 t^m_j = \frac{z_j^2 D^m_j \langle C^m_j\rangle}{\sum_k z_k^2 D^m_k \langle C^m_k\rangle} \tag{L4}
 $$
 
-Proposal [P]: use the average of the two face concentrations $\langle C^m_j\rangle$, as in [R] Eq 14. By construction $\sum_j t^m_j = 1$ in each monopolar membrane. This applies to the AEM and CEM. The BPM uses the closure in Section 5.4 instead, because Lugo computes its transport numbers from $i_{lim}$ rather than from Eq 4.
+Proposal [P]: use the average of the two face concentrations $\langle C^m_j\rangle$. This is our choice; Lugo does not say where Eq 4 is evaluated. By construction $\sum_j t^m_j = 1$ in each monopolar membrane. This applies to the AEM and CEM. The BPM uses the closure in Section 5.4 instead, because Lugo computes its transport numbers from $i_{lim}$ rather than from Eq 4.
 
 ### 4.4 Membrane conductivity [L Eq 5] and IEM resistance [via L ref 63]
 
@@ -191,7 +193,7 @@ $$
 R_m = \frac{\ell_m \ln(\kappa_{m2}/\kappa_{m1})}{\kappa_{m2} - \kappa_{m1}} \tag{L-Rm, Ledingham Eq 23}
 $$
 
-Ledingham notes that a simple average of the face conductivities is not sufficient, because resistance is the reciprocal of conductivity. $R_m = \ell_m/\kappa_m$ ([R] Eq 16) is the limit $\kappa_{m1} \to \kappa_{m2}$. It can be well off for the AEM, which sits between concentrated salt and dilute acid.
+Ledingham notes that a simple average of the face conductivities is not sufficient, because resistance is the reciprocal of conductivity. $R_m = \ell_m/\kappa_m$ is the limit $\kappa_{m1} \to \kappa_{m2}$. It can be well off for the AEM, which sits between concentrated salt and dilute acid.
 
 **Proposal:** implement L-Rm for the AEM and CEM. Write it in a form that stays well defined as $\kappa_{m1} \to \kappa_{m2}$, e.g. $R_m = \ell_m / \kappa_{lm}$ with the logarithmic mean $\kappa_{lm} = (\kappa_{m2}-\kappa_{m1})/\ln(\kappa_{m2}/\kappa_{m1})$, smoothed near equality. The BPM layers use Ledingham's BPM Eq 28 instead (Section 5.6).
 
@@ -201,7 +203,7 @@ $$
 L_{pm} = \frac{0.2\,\theta_w\, D^{sol}_{\mathrm{H_2O}}}{(1-\theta_w)\,\ell_m}\cdot\frac{M_{\mathrm{H_2O}}}{\rho_w R T} \tag{L6}
 $$
 
-with $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ m² s⁻¹ [R]. The units come out as m s⁻¹ Pa⁻¹, which is consistent.
+with $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ m² s⁻¹ (water self-diffusion at 25 °C; Lugo gives no value). **To verify:** the standard reference is Mills (1973), *J. Phys. Chem.* 77, 685, which is not yet in the Zotero library. The units come out as m s⁻¹ Pa⁻¹, which is consistent.
 
 ### 4.6 Ion flux, Nernst–Planck without diffusion potential [L Eq 7]
 
@@ -211,7 +213,7 @@ $$
 J_j = D^m_j\,\frac{C^m_{j,ch2}-C^m_{j,ch1}}{\ell_m} + \frac{(t_{j,m_1}-t_{j,m_2})\, i}{z_j F} \tag{L7}
 $$
 
-**Reading of the migration term (decision D4).** Lugo's text: "$t_{j,m}$ of the specific ion within the IEMs present in the channel of focus … ($m_1$ = membrane 1 and $m_2$ = membrane 2)". So $m_1$ and $m_2$ are the **two membranes bounding a channel**, not the two faces of one membrane. The term is the classic ED channel balance: the ion enters through one membrane and leaves through the other. [R] Eqs 18–20 read $t_{ch1}-t_{ch2}$ as the transport number at the two faces of one membrane. Under that reading, migration would vanish whenever the two faces are alike, which is unphysical. Proposal: write the flux per membrane, in the anode→cathode convention of Section 2:
+**Reading of the migration term (decision D4).** Lugo's text: "$t_{j,m}$ of the specific ion within the IEMs present in the channel of focus … ($m_1$ = membrane 1 and $m_2$ = membrane 2)". So $m_1$ and $m_2$ are the **two membranes bounding a channel**, not the two faces of one membrane. The term is the classic ED channel balance: the ion enters through one membrane and leaves through the other. (The [R] notes, Eqs 18–20, read $t_{ch1}-t_{ch2}$ as the transport number at the two faces of one membrane.) Under that reading, migration would vanish whenever the two faces are alike, which is unphysical. Proposal: write the flux per membrane, in the anode→cathode convention of Section 2:
 
 $$
 J^m_j = \underbrace{-D^m_j\,\frac{C^m_{j,\text{cath}} - C^m_{j,\text{an}}}{\ell_m}}_{\text{diffusion}} \;+\; \underbrace{\frac{t^m_j\, i}{z_j F}}_{\text{migration}} \tag{P-L7}
@@ -273,15 +275,15 @@ $N_{Tr} = Q_{design}/(u\,b_{sp}\,\delta\,\epsilon_{sp})$. Only needed for contin
 
 | # | Quantity | Lugo's source | Proposed closure | Status |
 |---|---|---|---|---|
-| 5.1 | $D^{sol}_j$ | Literature values at 25 °C, adjusted for T and ionic strength [32–39] | Table values (×10⁻⁹ m² s⁻¹): Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 [R]. Isothermal at 24 °C, so no Arrhenius correction. **No ionic-strength correction at first** (Lugo doesn't give the method) | [P], D5 |
+| 5.1 | $D^{sol}_j$ | Literature values at 25 °C, adjusted for T and ionic strength [32–39] | Values (×10⁻⁹ m² s⁻¹): Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27, the standard infinite-dilution values (Lugo cites the CRC Handbook [35]). [V: McCleskey et al. 2012 Table 1 λ⁰ at 25 °C through Nernst–Einstein, $D = RT\lambda^0/(z^2F^2)$, gives 1.35, 2.05, 9.30, 5.23, within 1 %]. Isothermal at 24 °C, so no Arrhenius correction. **No ionic-strength correction at first** (Lugo doesn't give the method) | [P], D5 |
 | 5.2 | $\kappa_s$ (solution conductivity) | McCleskey et al. 2012 [43] | McCleskey Eqs 7–9: $\kappa_s = \sum_j \lambda_j m_j$, $\lambda_j = \lambda^0_j(T) - A_j(T)\sqrt{I}/(1+B_j\sqrt{I})$, $I = \tfrac12\sum m_j z_j^2$, with molalities $m_j$. Coefficients in 5.2 below | [L], D6 |
 | 5.3 | $\pi_s$ (osmotic pressure) | NaCl: Mistry & Lienhard [46]. HCl, NaOH: Wang et al. [45] | $\pi_s = \phi_s\,R T \sum_j C_{j,s}$ (van 't Hoff with osmotic coefficient). Start with $\phi=1$; add a Pitzer-type $\phi(m)$ for NaCl if the water flux matters (Fig C1 volume change) | [P], D7 |
 | 5.4 | BPM transport numbers and $i_{lim}$ | Strathmann [62], Culcasi [22], Ledingham [24] | See 5.4 below | [P], D8 |
 | 5.5 | Water-flux terms | Text only | See 5.5 below | [P] |
 | 5.6 | $R_{\mathrm{BPM}}$ | "thickness of transition layer [62,73], flat profile [24,30,74]" | Ledingham et al. 2024 Eq 28 (the "flat concentration profile" source): $R_{\mathrm{BPM}} = \frac{RT}{F^2}\left(\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}C^{AEL}_{\mathrm{OH^-}}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}C^{CEL}_{\mathrm{H^+}}}\right)$, with the counter-ion concentration equal to the layer's fixed charge and $D$ from L1. This is L5 applied to each layer with only its counter-ion present | [L], via [24] |
-| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and $Sh = 0.29\,Re^{0.5}Sc^{0.33}$ ([R] Eq 46–47, Culcasi spacer coefficients). Option to switch off | [P] |
+| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and a spacer Sherwood correlation $Sh = b_1 Re^{b_2} Sc^{n}$. **Unverified:** [R] Eqs 46–47 attribute $b_1 = 0.29$, $b_2 = 0.5$ to Culcasi et al. (2022); this must be checked against Culcasi (Lugo ref. 22, not yet in Zotero) before use. Option to switch off | [P], to verify |
 | 5.8 | $E_{\mathrm{CEM}}, E_{\mathrm{AEM}}$ | Activity-coefficient based [30, 78] | $E_m = (2\alpha_m - 1)\frac{RT}{F}\ln\frac{a_{\pm,1}}{a_{\pm,2}}$ (the standard permselective membrane potential, using $\alpha_m$ from Table 1). Mean activity of the salt on each side; start with $\gamma=1$. Lugo says these are negligible (<2 % of $V_m$) | [P] |
-| 5.9 | $E_{\mathrm{BPM}}$ | ΔpH [26, 79, 80] | $E_{\mathrm{BPM}} = \frac{RT\ln 10}{F}(\mathrm{pH}_B - \mathrm{pH}_A)$ [R Eq 48]. Smooth form: $E_{\mathrm{BPM}} = \frac{RT}{F}\ln\frac{C_{\mathrm{H^+},A}\,C_{\mathrm{OH^-},B}}{K_w}$ | [R] |
+| 5.9 | $E_{\mathrm{BPM}}$ | ΔpH [26, 79, 80] | $E_{\mathrm{BPM}} = \frac{RT\ln 10}{F}(\mathrm{pH}_B - \mathrm{pH}_A) = 0.0591\,\Delta\mathrm{pH}$ at 25 °C [V: Li et al. 2021, *Environ. Sci. Technol.* 55, 14886, Eq 11, Lugo ref. 83]. Smooth form: $E_{\mathrm{BPM}} = \frac{RT}{F}\ln\frac{C_{\mathrm{H^+},A}\,C_{\mathrm{OH^-},B}}{K_w}$ | [L via 83] |
 | 5.10 | $V_t$ (thermal voltage) | [83, 84], "estimated from solution temperature" | **Still unclear after reading both sources.** In both [83] (Li et al. 2021, Eq 10) and [84] (Biesheuvel et al. 2022), the thermal voltage is $U_T = RT/F \approx 0.0256$ V, and it appears only as a factor inside the solution ohmic drop $U_j = i L_j U_T / (F \sum_k z_k^2 c_k D_k)$. That drop is already in $R_{cell}$ through $\kappa_s$. Neither source has a separate additive "thermal voltage", and Fig 3a shows about 0.3 V. Proposal: a fixed parameter $V_t$, default 0.3 V (read from Fig 3a), reported separately so it can be zeroed | **Gap**, D10 |
 | 5.11 | $\theta_w$, $X_{cc}$ from manufacturer data | [49–56] | See 5.11 below | [P], D11 |
 | 5.12 | Water recombination $\mathrm{H^+ + OH^- \to H_2O}$ in channels | Mentioned in the Eq 8 discussion | Instantaneous equilibrium in each channel: a reaction-extent variable $\xi_s(x)$ plus $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = K_w$. This matters in S (H⁺ from the AEM meets OH⁻ from the CEM) and in B (H⁺ leakage through the CEM) | [P], D12 |
@@ -331,7 +333,7 @@ $$
 i_{lim} = \frac{2\,F\, D^{BPM}_{salt}\, \bar C_{salt}}{\ell_{BPM}}, \qquad D^{BPM}_{salt} = \frac{2 D^m_{\mathrm{Na^+}} D^m_{\mathrm{Cl^-}}}{D^m_{\mathrm{Na^+}}+D^m_{\mathrm{Cl^-}}} \tag{P-ilim}
 $$
 
-This is the Strathmann co-ion-limited estimate, as in [R] Eq 24. $\bar C_{salt}$ is the salt (Na⁺ or Cl⁻) co-ion concentration in the BPM layers from Donnan at the A and B faces.
+This is meant to be the Strathmann co-ion-limited estimate. **Unverified:** the form is taken from [R] Eq 24, which wrongly labels it as Lugo's; it must be checked against Strathmann et al. (1997), *J. Membr. Sci.* 125, 123 (Lugo ref. 62, not yet in Zotero). $\bar C_{salt}$ is the salt (Na⁺ or Cl⁻) co-ion concentration in the BPM layers from Donnan at the A and B faces.
 
 Then the BPM salt leakage is $t^{BPM}_{salt} = \min(1, i_{lim}/i)$, smoothed. The non-salt share is $t^{BPM}_{\mathrm{H^+}} = t^{BPM}_{\mathrm{OH^-}} = 1 - t^{BPM}_{salt}$. The salt share splits between cations and anions. **Direction (corrected):** cations move toward the cathode and anions toward the anode. The BPM sits as base | AEL | CEL | acid with the anode on the base side. So salt leakage carries:
 
@@ -342,7 +344,7 @@ An earlier draft of this section had both directions reversed.
 
 $f_{\mathrm{Na}}$ follows Ledingham's like-charge selectivity idea: $f_{\mathrm{Na}} = D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} / (D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} + D^{BPM}_{\mathrm{Cl^-}}\bar C_{\mathrm{Cl^-}})$, using the co-ion concentrations in the layers the ions must cross (Na⁺ in the AEL at the B face, Cl⁻ in the CEL at the A face). There is an option to fix it at 0.5. [R] Eqs 25–28 use 0.01/0.99, but I can't trace that to any source.
 
-**Water splitting:** H⁺ flux into A $= t^{BPM}_{\mathrm{H^+}}\, i/F$ and OH⁻ flux into B $= t^{BPM}_{\mathrm{OH^-}}\, i/F$. This avoids the double count in [R] Eqs 35–38, which add both a generation term $i/F$ and a CEL migration term for H⁺. At $i \gg i_{lim}$ this reduces to Lugo's "$i/F$ water splitting".
+**Water splitting:** H⁺ flux into A $= t^{BPM}_{\mathrm{H^+}}\, i/F$ and OH⁻ flux into B $= t^{BPM}_{\mathrm{OH^-}}\, i/F$. This avoids adding both a generation term $i/F$ and a separate CEL migration term for H⁺ (a double count that appears in [R] Eqs 35–38). It matches Ledingham et al. 2024 (*Chem. Eng. J.*) Eq 29, $J_{BPM} = i/F$ [V]. At $i \gg i_{lim}$ this reduces to Lugo's "$i/F$ water splitting".
 
 BPM ion diffusion through the layers is neglected at first. Decision: include it via Mackie–Meares on CEL/AEL, or not?
 
@@ -354,14 +356,13 @@ $$
 J^m_{\mathrm{H_2O}} = \underbrace{\sum_j n_{h,j}\,J^{m}_{j}}_{\text{electro-osmosis}} \;-\; \underbrace{\frac{\rho_w}{M_{\mathrm{H_2O}}} L_{pm}\,(\pi_{\text{an}} - \pi_{\text{cath}})}_{\text{osmosis, toward higher }\pi}
 $$
 
-in mol m⁻² s⁻¹, using the Section 2 direction convention. Hydration numbers $n_h$: Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 [R Table §3.1]. Two notes:
+in mol m⁻² s⁻¹, using the Section 2 direction convention. Hydration numbers $n_h$: Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1. **Unverified:** these come from [R] §3.1, which attributes them to Lugo, but Lugo prints no values. A published source is needed (candidate: Marcus, Lugo ref. 33). Two notes:
 
-- [R] Eq 30 includes a factor of $10^{-3}$ for a mixed L/mol basis. Here everything is kept in mol.
 - Using the total ion flux (migration plus diffusion) for electro-osmosis is a choice. The alternative is migration only (decision D13).
 
 For the BPM:
 
-- Water consumed by splitting: $(t^{BPM}_{\mathrm{H^+}}\, i/F)$ mol m⁻² s⁻¹ in total, supplied half from A and half from B [R Eq 32].
+- Water consumed by splitting: $(t^{BPM}_{\mathrm{H^+}}\, i/F)$ mol m⁻² s⁻¹ in total, supplied half from A and half from B. This split is our assumption [P]; Lugo doesn't say.
 - BPM osmosis between A and B uses L6 with the BPM layer properties.
 
 ### 5.11 Membrane water fraction and fixed charge [P] (decision D11)
@@ -378,7 +379,7 @@ $$
 \theta_w = \frac{w_c/\rho_w}{w_c/\rho_w + (1-w_c)/\rho_{p}}
 $$
 
-with $\rho_p$ (dry polymer density) a parameter, default 1200 kg m⁻³. The alternative [R] Eq 8 needs $\rho_{dry}$ anyway.
+with $\rho_p$ (dry polymer density) a parameter, default 1200 kg m⁻³. Any route from IEC to a volumetric fixed charge needs some polymer or wet-membrane density.
 
 ---
 
@@ -408,7 +409,7 @@ The BPM terms are written directly from 5.4:
 - B gains Cl⁻ and loses Na⁺ by BPM salt leakage.
 - A gains H⁺ and Na⁺, and loses Cl⁻.
 
-The membrane-phase concentrations use the bulk channel concentration at the same $x$. This is the 1D analogue of [R]'s inlet/outlet average. Concentration polarization enters only as the $R_{DBL}$ resistance, as in Lugo.
+The membrane-phase concentrations use the bulk channel concentration at the same $x$. In the lumped (one-element) limit this is the channel-average concentration. Concentration polarization enters only as the $R_{DBL}$ resistance, as in Lugo.
 
 ---
 
@@ -554,3 +555,31 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 - ~~Ledingham et al. [24] for the BPM selectivity factor (D8).~~ Done: like-charge selectivity (5.4), BPM resistance (5.6).
 - Refs [83, 84] read; they don't explain an additive thermal voltage (D10). Default 0.3 V from Fig 3a.
 - Your sign-off on D1–D15 before Phase 2.
+- **Still to verify against published sources** (see Section 13): hydration numbers (5.5), the Strathmann $i_{lim}$ form (5.4), the spacer Sherwood correlation (5.7), and $D^{sol}_{\mathrm{H_2O}}$ (4.5). Adding Strathmann et al. 1997 (Lugo ref. 62), Culcasi et al. 2022 (ref. 22), Marcus (ref. 33) and Mills 1973 to Zotero would let me check them.
+
+---
+
+## 13. Source audit of the [R] notes
+
+`claude_docs/bmed_model_reference.pdf` is a collaborator's literature review. It hasn't been reviewed and may contain errors, so it is **not an authoritative source**. This table lists everything in this document that first came from it and what each item rests on now.
+
+| Item | Where used | [R] said | Status now |
+|---|---|---|---|
+| Stack layout (triplet order, AEL faces base) | §2 | §1.1 | Derived from Lugo's stated ion directions; standard BMED arrangement (Ledingham 2024 *CEJ* Fig 2). Verified |
+| "Lugo is a 0D model" | §1 | §1.3 | Removed: Lugo doesn't say |
+| $\xi_{\mathrm{H^+}} = 20$ attributed to Lugo | §4.1, D2 | Eq 11 | Lugo prints no factor. Kept only as one of two readings to test (D2) |
+| Co-ion concentration $C_{co} = C_{ct} - X$ | §4.2 | Eq 13 | Verified: Ledingham 2024 *Desalination* Eqs 18–19 |
+| Transport number at average membrane concentration | §4.3 | Eq 14 | Re-labelled as our own choice [P] |
+| $R_m = \ell_m/\kappa_m$ | §4.4 | Eq 16 | Replaced by Lugo's cited source, Ledingham 2024 *Desalination* Eq 23 |
+| $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ | §4.5 | §4.7 | Standard value; **to verify** (Mills 1973) |
+| Eq 7 migration as $t$ at two faces of one membrane | §4.6 | Eqs 18–20 | Rejected (D4) |
+| $D^{sol}_j$ of Na⁺, Cl⁻, H⁺, OH⁻ | §5.1 | §3.1 | Verified within 1 % against McCleskey 2012 λ⁰ via Nernst–Einstein |
+| Sherwood correlation coefficients | §5.7 | Eqs 46–47 | **To verify** against Culcasi 2022 |
+| $E_{\mathrm{BPM}}$ from ΔpH | §5.9 | Eq 48 | Verified: Li et al. 2021 Eq 11 (Lugo ref. 83) |
+| $i_{lim}$ "Lugo empirical estimate" | §5.4 | Eq 24 | Not in Lugo. **To verify** against Strathmann 1997 |
+| BPM transport numbers 0.01 / 0.99 | §5.4 | Eqs 25–28 | Not used: no source found. Replaced by Ledingham like-charge selectivity |
+| H⁺ generation $i/F$ plus CEL migration | §5.4 | Eqs 35–38 | Not used (double count). Replaced by Ledingham *CEJ* Eq 29, $J_{BPM} = i/F$ |
+| Hydration numbers Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | §5.5 | §3.1 | Lugo prints none. **To verify** (Marcus, Lugo ref. 33) |
+| Water from splitting supplied half from each side | §5.5 | Eq 32 | Re-labelled as our assumption [P] |
+| $\theta_w$, $X_{cc}$ from IEC with dry density | §5.11 | Eqs 7–8 | Not used; replaced by the water-uptake form [P] |
+
