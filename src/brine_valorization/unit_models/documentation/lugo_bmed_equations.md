@@ -281,7 +281,7 @@ $N_{Tr} = Q_{design}/(u\,b_{sp}\,\delta\,\epsilon_{sp})$. Only needed for contin
 | 5.4 | BPM transport numbers and $i_{lim}$ | Strathmann [62], Culcasi [22], Ledingham [24] | See 5.4 below | [P], D8 |
 | 5.5 | Water-flux terms | Text only | See 5.5 below | [P] |
 | 5.6 | $R_{\mathrm{BPM}}$ | "thickness of transition layer [62,73], flat profile [24,30,74]" | Ledingham et al. 2024 Eq 28 (the "flat concentration profile" source): $R_{\mathrm{BPM}} = \frac{RT}{F^2}\left(\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}C^{AEL}_{\mathrm{OH^-}}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}C^{CEL}_{\mathrm{H^+}}}\right)$, with the counter-ion concentration equal to the layer's fixed charge and $D$ from L1. This is L5 applied to each layer with only its counter-ion present | [L], via [24] |
-| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and a spacer Sherwood correlation. **Still unverified:** [R] Eqs 46–47 attribute $b_1 = 0.29$, $b_2 = 0.5$ to Culcasi et al. (2022), but Culcasi 2022 gives no correlation; it says the Sherwood numbers come from CFD correlations in its ref. 47, Culcasi et al. 2020, *Appl. Energy* 277, 115576 (Lugo ref. 21). That paper is needed. Until then $R_{DBL}$ is off by default | [P], to verify |
+| 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | See 5.7 below. Off by default until the source is settled | [P], to verify |
 | 5.8 | $E_{\mathrm{CEM}}, E_{\mathrm{AEM}}$ | Activity-coefficient based [30, 78] | $E_m = (2\alpha_m - 1)\frac{RT}{F}\ln\frac{a_{\pm,1}}{a_{\pm,2}}$ (the standard permselective membrane potential, using $\alpha_m$ from Table 1). Mean activity of the salt on each side; start with $\gamma=1$. Lugo says these are negligible (<2 % of $V_m$) | [P] |
 | 5.9 | $E_{\mathrm{BPM}}$ | ΔpH [26, 79, 80] | $E_{\mathrm{BPM}} = \frac{RT\ln 10}{F}(\mathrm{pH}_B - \mathrm{pH}_A) = 0.0591\,\Delta\mathrm{pH}$ at 25 °C [V: Li et al. 2021, *Environ. Sci. Technol.* 55, 14886, Eq 11, Lugo ref. 83]. Smooth form: $E_{\mathrm{BPM}} = \frac{RT}{F}\ln\frac{C_{\mathrm{H^+},A}\,C_{\mathrm{OH^-},B}}{K_w}$ | [L via 83] |
 | 5.10 | $V_t$ (thermal voltage) | [83, 84], "estimated from solution temperature" | **Still unclear after reading both sources.** In both [83] (Li et al. 2021, Eq 10) and [84] (Biesheuvel et al. 2022), the thermal voltage is $U_T = RT/F \approx 0.0256$ V, and it appears only as a factor inside the solution ohmic drop $U_j = i L_j U_T / (F \sum_k z_k^2 c_k D_k)$. That drop is already in $R_{cell}$ through $\kappa_s$. Neither source has a separate additive "thermal voltage", and Fig 3a shows about 0.3 V. Proposal: a fixed parameter $V_t$, default 0.3 V (read from Fig 3a), reported separately so it can be zeroed | **Gap**, D10 |
@@ -391,6 +391,17 @@ For the BPM:
 
 - Water consumed by splitting: $(t^{BPM}_{\mathrm{H^+}}\, i/F)$ mol m⁻² s⁻¹ in total, supplied half from A and half from B. This split is our assumption [P]; Lugo doesn't say.
 - BPM osmosis between A and B uses L6 with the BPM layer properties.
+
+### 5.7 Diffusion boundary layer [to verify]
+
+Lugo includes $\sum R_{DBL}$ in Eq 9 and cites refs 75–77 (Rohman 2010, Fidaleo & Moresi 2005, Pawlowski 2014) without giving an equation. What has been checked so far:
+
+- **[R] Eqs 46–47** give $Sh = b_1 Re^{b_2}(Sc/Sc_{ref})^{0.5}$ with $b_1 = 0.29$, $b_2 = 0.5$ and attribute them to Culcasi 2022. **Neither Culcasi paper contains them.**
+- **Culcasi et al. 2022** (*Chem. Eng. J.* 437, 135317) gives no correlation. It says its Sherwood numbers come from CFD correlations in Culcasi et al. 2020.
+- **Culcasi et al. 2020** (*Appl. Energy* 277, 115576), Eq 2: $Sh = (b_1 Re + b_2)\,(Sc/Sc_{ref})^{0.5}$, with $Sc_{ref} = 615$ and $b_2 = 14.5$ for a woven spacer with 90° filaments, pitch/height ratio 2, flow attack 45°, $Re < 30$. The text lists "$a_4 = 14.831$, , and $b_2 = 14.5$" and **omits $b_1$** (an apparent typo); the coefficients come from Gurreri et al. 2016, *J. Membr. Sci.* 497, 300. Culcasi uses $Sh$ with characteristic length $2\delta$ to compute a polarization coefficient (interface concentration, their Eq 16), not an additive resistance.
+- That spacer geometry differs from the tortuous-path Veolia MK1 spacer of Lugo's bench stack (SI Fig E1), so even with $b_1$ the correlation would be a transfer from another geometry.
+
+**Proposal:** keep $R_{DBL}$ as an optional term, off by default, with the form $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face and $\delta_{DBL}$ a parameter. Settle the closure from Lugo's own refs 75–77. Fig 3b lets us check the size of the effect: the solution resistances are $10^{-5}$–$10^{-4}$ Ω m², against $10^{-4}$–$10^{-3}$ for the membranes.
 
 ### 5.11 Membrane water fraction and fixed charge [P] (decision D11)
 
@@ -583,7 +594,7 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 - ~~Ledingham et al. [24] for the BPM selectivity factor (D8).~~ Done: like-charge selectivity (5.4), BPM resistance (5.6).
 - Refs [83, 84] read; they don't explain an additive thermal voltage (D10). Default 0.3 V from Fig 3a.
 - Your sign-off on D1–D15 before Phase 2.
-- **Still to verify** (see Section 13): the spacer Sherwood correlation (5.7). It needs Culcasi et al. 2020, *Appl. Energy* 277, 115576 (Lugo ref. 21), https://doi.org/10.1016/j.apenergy.2020.115576. Until then $R_{DBL}$ is off by default, a departure from Lugo's Eq 9 that should be closed before validation.
+- **Still to verify** (see Section 13): the boundary-layer resistance $R_{DBL}$ (5.7). Lugo's own sources are refs 75–77: Rohman et al. 2010, *Chem. Eng. J.* 162, 466, https://doi.org/10.1016/j.cej.2010.05.030; Fidaleo & Moresi 2005, *J. Membr. Sci.* 260, 90, https://doi.org/10.1016/j.memsci.2005.01.048; Pawlowski et al. 2014, *J. Membr. Sci.* 471, 72, https://doi.org/10.1016/j.memsci.2014.07.075. Until then $R_{DBL}$ is off by default, a departure from Lugo's Eq 9.
 - Decision D17 (hydration-number set, 5.5).
 
 ---
@@ -603,7 +614,7 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 | $D^{sol}_{\mathrm{H_2O}} = 2.3\times10^{-9}$ | §4.5 | §4.7 | Verified: 2.299×10⁻⁹ m² s⁻¹ at 25 °C (Mills 1973) |
 | Eq 7 migration as $t$ at two faces of one membrane | §4.6 | Eqs 18–20 | Rejected (D4) |
 | $D^{sol}_j$ of Na⁺, Cl⁻, H⁺, OH⁻ | §5.1 | §3.1 | Verified within 1 % against McCleskey 2012 λ⁰ via Nernst–Einstein |
-| Sherwood correlation coefficients | §5.7 | Eqs 46–47 | Not in Culcasi 2022, which defers to Culcasi 2020 (*Appl. Energy*). **To verify** there |
+| Sherwood correlation coefficients | §5.7 | Eqs 46–47 | Not verified. Culcasi 2020 Eq 2 has a different form, $Sh = (b_1 Re + b_2)(Sc/Sc_{ref})^{0.5}$, and leaves $b_1$ blank. [R]'s 0.29 / 0.5 appear in neither Culcasi paper. Lugo's own DBL refs (75–77) still to check |
 | $E_{\mathrm{BPM}}$ from ΔpH | §5.9 | Eq 48 | Verified: Li et al. 2021 Eq 11 (Lugo ref. 83) |
 | $i_{lim}$ "Lugo empirical estimate" | §5.4 | Eq 24 | Not in Lugo, and not Strathmann's form. Replaced by Strathmann 1997 Eqs 24, 29–32 (S-ilim), checked against his Fig 12 example |
 | BPM transport numbers 0.01 / 0.99 | §5.4 | Eqs 25–28 | Not used: no source found. Replaced by Ledingham like-charge selectivity |
