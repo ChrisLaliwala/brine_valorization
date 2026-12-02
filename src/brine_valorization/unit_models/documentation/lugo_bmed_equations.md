@@ -258,21 +258,58 @@ $N_{Tr} = Q_{design}/(u\,b_{sp}\,\delta\,\epsilon_{sp})$. Only needed for contin
 | # | Quantity | Lugo's source | Proposed closure | Status |
 |---|---|---|---|---|
 | 5.1 | $D^{sol}_j$ | Literature values at 25 °C, adjusted for T and ionic strength [32–39] | Table values (×10⁻⁹ m² s⁻¹): Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 [R]. Isothermal at 24 °C, so no Arrhenius correction. **No ionic-strength correction at first** (Lugo doesn't give the method) | [P], D5 |
-| 5.2 | $\kappa_s$ (solution conductivity) | McCleskey et al. 2012 [43] | $\kappa_s = \sum_j \lambda_j(I)\,C_j$ with $\lambda_j = \lambda^0_j - A\sqrt{I}/(1+B\sqrt{I})$. McCleskey's coefficients for Na⁺, Cl⁻, H⁺, OH⁻ are needed. Fallback: Nernst–Einstein $\kappa = \frac{F^2}{RT}\sum z^2 D C$, which over-predicts at molar strength | **Gap**, D6 |
+| 5.2 | $\kappa_s$ (solution conductivity) | McCleskey et al. 2012 [43] | McCleskey Eqs 7–9: $\kappa_s = \sum_j \lambda_j m_j$, $\lambda_j = \lambda^0_j(T) - A_j(T)\sqrt{I}/(1+B_j\sqrt{I})$, $I = \tfrac12\sum m_j z_j^2$, with molalities $m_j$. Coefficients in 5.2 below | [L], D6 |
 | 5.3 | $\pi_s$ (osmotic pressure) | NaCl: Mistry & Lienhard [46]. HCl, NaOH: Wang et al. [45] | $\pi_s = \phi_s\,R T \sum_j C_{j,s}$ (van 't Hoff with osmotic coefficient). Start with $\phi=1$; add a Pitzer-type $\phi(m)$ for NaCl if the water flux matters (Fig C1 volume change) | [P], D7 |
 | 5.4 | BPM transport numbers and $i_{lim}$ | Strathmann [62], Culcasi [22], Ledingham [24] | See 5.4 below | [P], D8 |
 | 5.5 | Water-flux terms | Text only | See 5.5 below | [P] |
-| 5.6 | $R_{\mathrm{BPM}}$ | "thickness of transition layer [62,73], flat profile [24,30,74]" | $R_{\mathrm{BPM}} = \ell_{CEL}/\kappa_{CEL} + \ell_{AEL}/\kappa_{AEL}$ via L5 (Table 1 BPM-CEL and BPM-AEL properties) | [P] |
+| 5.6 | $R_{\mathrm{BPM}}$ | "thickness of transition layer [62,73], flat profile [24,30,74]" | Ledingham et al. 2024 Eq 28 (the "flat concentration profile" source): $R_{\mathrm{BPM}} = \frac{RT}{F^2}\left(\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}C^{AEL}_{\mathrm{OH^-}}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}C^{CEL}_{\mathrm{H^+}}}\right)$, with the counter-ion concentration equal to the layer's fixed charge and $D$ from L1. This is L5 applied to each layer with only its counter-ion present | [L], via [24] |
 | 5.7 | $R_{DBL}$ (diffusion boundary layer) | [75–77] | $R_{DBL} = \delta_{DBL}/\kappa_s$ per membrane face, with $\delta_{DBL} = d_h/Sh$ and $Sh = 0.29\,Re^{0.5}Sc^{0.33}$ ([R] Eq 46–47, Culcasi spacer coefficients). Option to switch off | [P] |
 | 5.8 | $E_{\mathrm{CEM}}, E_{\mathrm{AEM}}$ | Activity-coefficient based [30, 78] | $E_m = (2\alpha_m - 1)\frac{RT}{F}\ln\frac{a_{\pm,1}}{a_{\pm,2}}$ (the standard permselective membrane potential, using $\alpha_m$ from Table 1). Mean activity of the salt on each side; start with $\gamma=1$. Lugo says these are negligible (<2 % of $V_m$) | [P] |
 | 5.9 | $E_{\mathrm{BPM}}$ | ΔpH [26, 79, 80] | $E_{\mathrm{BPM}} = \frac{RT\ln 10}{F}(\mathrm{pH}_B - \mathrm{pH}_A)$ [R Eq 48]. Smooth form: $E_{\mathrm{BPM}} = \frac{RT}{F}\ln\frac{C_{\mathrm{H^+},A}\,C_{\mathrm{OH^-},B}}{K_w}$ | [R] |
-| 5.10 | $V_t$ (thermal voltage) | [83, 84], "estimated from solution temperature" | **Unclear.** Fig 3a shows about 0.3–0.4 V. $kT/e$ is only 0.026 V. Proposal: a fixed parameter, default 0, and look for [83, 84] | **Gap**, D10 |
+| 5.10 | $V_t$ (thermal voltage) | [83, 84], "estimated from solution temperature" | **Still unclear after reading both sources.** In both [83] (Li et al. 2021, Eq 10) and [84] (Biesheuvel et al. 2022), the thermal voltage is $U_T = RT/F \approx 0.0256$ V, and it appears only as a factor inside the solution ohmic drop $U_j = i L_j U_T / (F \sum_k z_k^2 c_k D_k)$. That drop is already in $R_{cell}$ through $\kappa_s$. Neither source has a separate additive "thermal voltage", and Fig 3a shows about 0.3 V. Proposal: a fixed parameter $V_t$, default 0.3 V (read from Fig 3a), reported separately so it can be zeroed | **Gap**, D10 |
 | 5.11 | $\theta_w$, $X_{cc}$ from manufacturer data | [49–56] | See 5.11 below | [P], D11 |
 | 5.12 | Water recombination $\mathrm{H^+ + OH^- \to H_2O}$ in channels | Mentioned in the Eq 8 discussion | Instantaneous equilibrium in each channel: a reaction-extent variable $\xi_s(x)$ plus $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = K_w$. This matters in S (H⁺ from the AEM meets OH⁻ from the CEM) and in B (H⁺ leakage through the CEM) | [P], D12 |
 
+### 5.2 McCleskey et al. (2012) conductivity coefficients [L via 43]
+
+From McCleskey Table 1. $\lambda$ is in mS kg cm⁻¹ mol⁻¹, $T$ in °C, and the result $\kappa = \sum\lambda_j m_j$ is in mS cm⁻¹ (×0.1 for S m⁻¹):
+
+| Ion | $\lambda^0(T)$ | $A(T)$ | $B$ |
+|---|---|---|---|
+| Na⁺ | $0.003763T^2 + 0.8770T + 26.23$ | $0.000227T^2 + 1.141T + 32.07$ | 1.7 |
+| Cl⁻ | $0.003817T^2 + 1.337T + 40.99$ | $0.00613T^2 + 0.9469T + 22.01$ | 1.5 |
+| H⁺ | $-0.01414T^2 + 5.355T + 224.2$ | $-0.00918T^2 + 1.842T + 39.23$ | 0.3 |
+| OH⁻ | $0.003396T^2 + 2.925T + 121.3$ | $0.009933T^2 + 0.1086T + 35.90$ | 0.01 |
+
+At 25 °C these give $\lambda^0_{\mathrm{H^+}} = 349$ and $\lambda^0_{\mathrm{OH^-}} = 199$, matching the values Lugo quotes in §3.1 (350 and 198).
+
+**Validity caveat.** McCleskey fitted these for $I \le 1$ mol kg⁻¹. The salt channel here starts near 4 mol kg⁻¹. At 24 °C, extrapolated, they give:
+
+| Solution | McCleskey $\kappa$ (mS cm⁻¹) | Typical handbook value (approximate) |
+|---|---|---|
+| NaCl 1 m | 83 | ≈ 86 |
+| NaCl 3.76 m | 278 | ≈ 200–215 |
+| HCl 1 m | 340 | ≈ 330 |
+| HCl 2 m | 641 | ≈ 560 |
+| NaOH 1 m | 177 | ≈ 175–200 |
+
+So McCleskey over-predicts the concentrated salt channel by about 30 %. The salt channel's share of $R_{cell}$ is small in Fig 3b, so this matters little. `lugo_bmed.py` uses McCleskey as Lugo did. A better high-concentration correlation can go into the updated model.
+
+**Molality** is needed as input: $m_j = C_j / (\rho_s w_{\mathrm{H_2O}})$, where $w_{\mathrm{H_2O}}$ is the water mass fraction. With MCAS's constant-density option this is approximate; see D16.
+
 ### 5.4 BPM closure [P] (decision D8)
 
-Lugo: BPM transport numbers are "determined through the method presented in [22, 62], which account for $i_{lim}$ in the BPM", with an extra OH⁻/Cl⁻ selectivity factor from Ledingham [24]. Proposal:
+Lugo: BPM transport numbers are "determined through the method presented in [22, 62], which account for $i_{lim}$ in the BPM", with an extra OH⁻/Cl⁻ selectivity factor from Ledingham [24].
+
+**What Ledingham et al. (2024) actually do.** I checked the Zotero copy. Ledingham assumes **total exclusion** of salt ions from the BPM, so $J_{BPM} = i/F$ (their Eq 29). Their selectivity factor is the **like-charge selectivity** of their Eqs 35–36. It sets how the current carried by one charge class (counter-ions, or co-ions) splits among the ions of that class:
+
+$$
+S_{i\in ct} = \frac{z_i C_i D_i}{\sum_{k\in ct} z_k C_k D_k}, \qquad S_{i\in co} = \frac{z_i C_i D_i}{\sum_{k\in co} z_k C_k D_k}
+$$
+
+They apply it in the monopolar membranes, together with an "intrinsic" transport number $t_{m,0}$ for counter-ions vs co-ions (their Eqs 30–32). So the "OH⁻/Cl⁻ selectivity factor" Lugo borrows is most likely this $S_i$. Applied to the BPM, it means the BPM salt current $t^{BPM}_{salt}\,i$ is split between OH⁻-side and Cl⁻-side carriers in proportion to $z C D$ in the layer. That replaces the fixed $f_{\mathrm{Na}}$ below.
+
+Proposal:
 
 $$
 i_{lim} = \frac{2\,F\, D^{BPM}_{salt}\, \bar C_{salt}}{\ell_{BPM}}, \qquad D^{BPM}_{salt} = \frac{2 D^m_{\mathrm{Na^+}} D^m_{\mathrm{Cl^-}}}{D^m_{\mathrm{Na^+}}+D^m_{\mathrm{Cl^-}}} \tag{P-ilim}
@@ -280,12 +317,14 @@ $$
 
 This is the Strathmann co-ion-limited estimate, as in [R] Eq 24. $\bar C_{salt}$ is the salt (Na⁺ or Cl⁻) co-ion concentration in the BPM layers from Donnan at the A and B faces.
 
-Then the BPM salt leakage is $t^{BPM}_{salt} = \min(1, i_{lim}/i)$, smoothed. The non-salt share is $t^{BPM}_{\mathrm{H^+}} = t^{BPM}_{\mathrm{OH^-}} = 1 - t^{BPM}_{salt}$. The salt share splits between cations and anions:
+Then the BPM salt leakage is $t^{BPM}_{salt} = \min(1, i_{lim}/i)$, smoothed. The non-salt share is $t^{BPM}_{\mathrm{H^+}} = t^{BPM}_{\mathrm{OH^-}} = 1 - t^{BPM}_{salt}$. The salt share splits between cations and anions. **Direction (corrected):** cations move toward the cathode and anions toward the anode. The BPM sits as base | AEL | CEL | acid with the anode on the base side. So salt leakage carries:
 
-- Na⁺ moves into B through the AEL with share $f_{\mathrm{Na}}\, t^{BPM}_{salt}$.
-- Cl⁻ moves into A through the CEL with share $(1-f_{\mathrm{Na}})\, t^{BPM}_{salt}$.
+- Na⁺ from B, across the BPM, into A, with share $f_{\mathrm{Na}}\, t^{BPM}_{salt}$. The acid becomes contaminated with Na⁺.
+- Cl⁻ from A, across the BPM, into B, with share $(1-f_{\mathrm{Na}})\, t^{BPM}_{salt}$. The base becomes contaminated with Cl⁻.
 
-$f_{\mathrm{Na}} = 0.5$ by default. The Ledingham factor stays a parameter until I can read [24]. [R] Eqs 25–28 use 0.01/0.99 for this split.
+An earlier draft of this section had both directions reversed.
+
+$f_{\mathrm{Na}}$ follows Ledingham's like-charge selectivity idea: $f_{\mathrm{Na}} = D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} / (D^{BPM}_{\mathrm{Na^+}}\bar C_{\mathrm{Na^+}} + D^{BPM}_{\mathrm{Cl^-}}\bar C_{\mathrm{Cl^-}})$, using the co-ion concentrations in the layers the ions must cross (Na⁺ in the AEL at the B face, Cl⁻ in the CEL at the A face). There is an option to fix it at 0.5. [R] Eqs 25–28 use 0.01/0.99, but I can't trace that to any source.
 
 **Water splitting:** H⁺ flux into A $= t^{BPM}_{\mathrm{H^+}}\, i/F$ and OH⁻ flux into B $= t^{BPM}_{\mathrm{OH^-}}\, i/F$. This avoids the double count in [R] Eqs 35–38, which add both a generation term $i/F$ and a CEL migration term for H⁺. At $i \gg i_{lim}$ this reduces to Lugo's "$i/F$ water splitting".
 
@@ -350,8 +389,8 @@ So $\Phi_{j,S} = J^{AEM}_j - J^{CEM}_j$, $\Phi_{j,B} = J^{CEM}_j - J^{BPM\to B}_
 The BPM terms are written directly from 5.4:
 
 - B gains OH⁻: $-J^{BPM\to B}_{\mathrm{OH^-}} = +t_{\mathrm{OH^-}} i/F$, because OH⁻ moves toward the anode.
-- B gains Na⁺ by salt leakage.
-- A gains H⁺ and Cl⁻.
+- B gains Cl⁻ and loses Na⁺ by BPM salt leakage.
+- A gains H⁺ and Na⁺, and loses Cl⁻.
 
 The membrane-phase concentrations use the bulk channel concentration at the same $x$. This is the 1D analogue of [R]'s inlet/outlet average. Concentration polarization enters only as the $R_{DBL}$ resistance, as in Lugo.
 
@@ -366,16 +405,17 @@ The membrane-phase concentrations use the bulk channel concentration at the same
 | D3 | Donnan (Eq 3) in mixed channels | Total counter-ion, then a proportional split (4.2) |
 | D4 | Meaning of $t_{m_1} - t_{m_2}$ in Eq 7 | The two membranes bounding the channel (P-L7) |
 | D5 | $D^{sol}$ ionic-strength correction | None at first |
-| D6 | Solution conductivity | McCleskey if coefficients are available; otherwise Nernst–Einstein with a note |
+| D6 | Solution conductivity | McCleskey (2012) as Lugo did (5.2). Over-predicts concentrated NaCl by about 30 %; note it and revisit in the updated model |
 | D7 | Osmotic coefficient | $\phi = 1$ first |
-| D8 | BPM $i_{lim}$ and transport numbers | Strathmann-type $i_{lim}$, $t_{salt} = i_{lim}/i$ |
+| D8 | BPM $i_{lim}$ and transport numbers | Strathmann-type $i_{lim}$, $t_{salt} = i_{lim}/i$, salt split by Ledingham-style like-charge selectivity (5.4) |
 | D9 | SEC uses $V_{cell}$ or $V_{applied}$ | Compute both |
-| D10 | Thermal voltage $V_t$ | Parameter, default 0 |
+| D10 | Thermal voltage $V_t$ | Parameter, default 0.3 V from Fig 3a; the cited sources only use $RT/F$ inside the ohmic drop |
 | D11 | $X_{cc}$, $\theta_w$ without polymer density | 5.11, $\rho_p = 1200$ kg m⁻³ |
 | D12 | H⁺/OH⁻ recombination in channels | Include as an equilibrium (5.12) |
 | D13 | Electro-osmosis driven by total flux or migration only | Total flux |
 | D14 | Flow-path geometry of the bench stack | Back-calculated from velocity (Section 8) |
 | D15 | Current distribution along $x$ in constant-current mode | Uniform $i$ (Section 9) |
+| D16 | Molality for McCleskey with MCAS constant density | Compute $m_j$ from $C_j$ and the water mass fraction at $\rho = 1000$ kg m⁻³, or add a NaCl density correlation |
 
 ---
 
@@ -493,8 +533,8 @@ These are deliberately **kept** in `lugo_bmed.py` and reported by diagnostic exp
 
 ## 12. Open items
 
-- **McCleskey (2012) conductivity coefficients** for Na⁺, Cl⁻, H⁺, OH⁻ (D6). Can you provide the paper or its coefficient table? Otherwise I fall back to Nernst–Einstein.
+- ~~McCleskey (2012) conductivity coefficients (D6).~~ Done: coefficients in 5.2.
 - ~~Fan et al. (2022) for the correct form of Eq 2 (D1).~~ Done: confirmed from the Zotero copy.
-- **Ledingham et al. [24]** for the BPM OH⁻/Cl⁻ selectivity factor (D8).
-- **Refs [83, 84]** for the thermal voltage (D10).
+- ~~Ledingham et al. [24] for the BPM selectivity factor (D8).~~ Done: like-charge selectivity (5.4), BPM resistance (5.6).
+- Refs [83, 84] read; they don't explain an additive thermal voltage (D10). Default 0.3 V from Fig 3a.
 - Your sign-off on D1–D15 before Phase 2.
