@@ -109,10 +109,10 @@ D^m_j = D^{sol}_j\left(\frac{\theta_w}{2-\theta_w}\right)^2 \exp\!\left(-O\,z_j^
 $$
 
 $$
-O = \frac{\theta\, e^4 N_A^{2}}{16\pi^4 \varepsilon_m^2\, k T^2\, X_{cc}^{2/3}} \quad\text{(as printed)}, \qquad \theta = 5.48 \tag{L2}
+O = \frac{\theta\, e^4 N_A^{2/3}}{16\pi^4 \varepsilon_m^2\, k T^2}\,(X_{cc})^{2/3} \quad\text{(as printed)}, \qquad \theta = 5.48 \tag{L2}
 $$
 
-**Problem with L2 as printed (decision D1).** The printed form is not dimensionless: $k$ appears to the first power, $\varepsilon_m$ without $\varepsilon_0$, and $X_{cc}$ in the denominator. The physical idea (Fan et al. 2022, Lugo ref. 57) is an ion–fixed-charge electrostatic energy over $kT$ at a spacing $d \sim (N_A X_{cc})^{-1/3}$. That energy grows with $X_{cc}$, so $X_{cc}$ belongs in the numerator. The dimensionally consistent version is:
+**Notation in L2 (decision D1).** $X_{cc}$ is in the numerator, as it should be: the obstruction term is an ion–fixed-charge electrostatic energy over $kT$ at a spacing $d \sim (N_A X_{cc})^{-1/3}$ (Fan et al. 2022, Lugo ref. 57). Two typesetting issues remain. For $O$ to be dimensionless, $kT^2$ must be read as $(kT)^2$, and $\varepsilon_m$ as the absolute permittivity $\varepsilon_0\varepsilon_m$. With both, L2 is:
 
 $$
 O = \frac{\theta\, e^4 \,(N_A X_{cc})^{2/3}}{16\pi^4\,(\varepsilon_0\varepsilon_m)^2\,(kT)^2} \tag{P-L2}
@@ -354,7 +354,7 @@ The membrane-phase concentrations use the bulk channel concentration at the same
 
 | ID | Question | Proposal |
 |---|---|---|
-| D1 | Eq 2 is dimensionally inconsistent as printed | Use P-L2 with $X_{cc}$ in the numerator and $\varepsilon_m$ as a parameter; calibrate $\varepsilon_m$ |
+| D1 | Eq 2 notation: $kT^2$ and $\varepsilon_m$ | Read as $(kT)^2$ and $\varepsilon_0\varepsilon_m$ (P-L2); $\varepsilon_m$ is a parameter to calibrate |
 | D2 | H⁺ leakage factor: ×1.95 or ×20? | Parameter $\xi_{\mathrm{H^+}}$; test both against Table A1 |
 | D3 | Donnan (Eq 3) in mixed channels | Total counter-ion, then a proportional split (4.2) |
 | D4 | Meaning of $t_{m_1} - t_{m_2}$ in Eq 7 | The two membranes bounding the channel (P-L7) |
