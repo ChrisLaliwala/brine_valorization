@@ -183,6 +183,35 @@ def test_membrane_average_conserves_ions():
 
 @pytest.mark.core
 @pytest.mark.component
+def test_salt_face_conserves_migration():
+    """salt_face: every monopolar migration flux is single-valued (the same at
+    both faces), the counter-ions use the salt-face transport numbers, and the
+    co-ion share leaves the product channel as its own co-ions."""
+    m = build(MID, finite_elements=2, transport_number_basis=TransportNumberBasis.salt_face)
+    u = m.fs.unit
+    u.initialize()
+    res = get_solver().solve(m)
+    assert_optimal_termination(res)
+    x1 = u.salt.length_domain.last()
+    for mem, prod in [("AEM", "acid"), ("CEM", "base")]:
+        for j in IONS:
+            assert value(u.flux_migration[0, x1, mem, "salt", j]) == pytest.approx(
+                value(u.flux_migration[0, x1, mem, prod, j]), rel=1e-9, abs=1e-12
+            )
+    # CEM: Na+ at its salt-face transport number; the co-ion share (Cl- at
+    # the salt face) leaves the base mostly as OH-
+    t_na = value(u.trans_num_face[0, x1, "CEM", "salt", "Na_+"])
+    t_cl = value(u.trans_num_face[0, x1, "CEM", "salt", "Cl_-"])
+    i_f = value(u.current_density[0]) / 96485.33212
+    assert value(u.flux_migration[0, x1, "CEM", "base", "Na_+"]) == pytest.approx(t_na * i_f, rel=1e-6)
+    oh = -value(u.flux_migration[0, x1, "CEM", "base", "OH_-"])
+    cl = -value(u.flux_migration[0, x1, "CEM", "base", "Cl_-"])
+    assert oh > cl > 0
+    assert oh + cl < t_cl * i_f
+
+
+@pytest.mark.core
+@pytest.mark.component
 def test_solve_batch_start_lumped():
     """Start of the batch (Table 1): acid and base nearly ion-free."""
     m = build(START, finite_elements=1, trace_scaling=1e8)

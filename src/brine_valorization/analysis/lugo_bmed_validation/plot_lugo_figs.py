@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from lugo_batch import TABLE_A1
+from lugo_targets import FIG3_EXP, T_MIN
 
 # Reference categorical palette, slots 1-3 (validated all-pairs)
 SERIES = ["#257de0", "#f47230", "#00b894"]
@@ -83,18 +84,22 @@ def fig3(d, label, outdir):
         [("V_applied", "V_applied"), ("V_cell", "V_cell (R·i + V_t)"), ("V_m", "V_m")], SERIES
     ):
         ax.plot(tt, sel(k), color=color, label=name)
+    for (k, name), color in zip([("V_applied", "V_applied"), ("V_cell", "V_cell")], SERIES):
+        val, err = FIG3_EXP[k]
+        ax.errorbar(T_MIN, val, yerr=err, fmt="o", color=color, mfc="white", mew=1.5,
+                    ms=7, capsize=3, lw=1, label=f"{name}, experiment (Fig 3a)")
     ax.axhline(4.0, color=TEXT2, lw=1, ls=":", label="V_el = 4 V")
     # Lugo Fig 3a, read off the figure (equations doc Section 10)
     ax.annotate("Lugo model (15→180 min): V_applied ≈ 17.5→14.6 V,\nV_cell ≈ 9.5→6.0 V, V_m ≈ 4–4.5 V",
                 xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
-    ax.set_ylim(0, None)
+    ax.set_ylim(0, 24)  # headroom for the legend
     ax.set_xlabel("Time (min)")
     ax.set_ylabel("Voltage (V)")
     title = f"Stack voltages (Fig 3a), ξ_H⁺ = {label}"
     if "T_C" in d:
         title += f"\nliquid {sel('T_C')[0]:.0f} → {sel('T_C')[-1]:.0f} °C"
     ax.set_title(title, color=TEXT, loc="left")
-    ax.legend(loc="center right", fontsize=9)
+    ax.legend(loc="upper right", fontsize=8, ncol=2)
 
     ax = axes[1]
     sol = [d["R_sol_salt"][i] + d["R_sol_acid"][i] + d["R_sol_base"][i] for i in keep]
@@ -108,10 +113,11 @@ def fig3(d, label, outdir):
                 "AEM ≈ 3.8→1.6e-4, CEM@ERS ≈ 9→5.5e-4 Ω m²",
                 xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)
     ax.set_yscale("log")
+    ax.set_ylim(1e-7, 3e-3)  # room under the DBL curve for the legend
     ax.set_xlabel("Time (min)")
     ax.set_ylabel("Areal resistance per triplet (Ω m²)")
     ax.set_title("Resistances (Fig 3b)", color=TEXT, loc="left")
-    ax.legend(loc="lower right", fontsize=9)
+    ax.legend(loc="lower center", fontsize=8, ncol=2)
     fig.tight_layout()
     fig.subplots_adjust(bottom=0.27)
     p = os.path.join(outdir, "fig3_voltages_resistances.png")

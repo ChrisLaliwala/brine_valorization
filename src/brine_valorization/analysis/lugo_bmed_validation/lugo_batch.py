@@ -110,8 +110,9 @@ HYDRATION_SETS = {
 
 
 def build_model(leak, finite_elements, basis, hydration="culcasi2020",
-                transition_thickness=None, **config):
-    """Build the stack. ``config`` is passed to LugoBMED. ``transition_thickness``
+                transition_thickness=None, iem_permittivity=None, **config):
+    """Build the stack. ``iem_permittivity`` overrides eps_r of the AEM and
+    CEM (None keeps the model default). ``config`` is passed to LugoBMED. ``transition_thickness``
     (m) overrides the BPM transition layer; 0 switches it off, None keeps the
     model default."""
     m = ConcreteModel()
@@ -134,6 +135,9 @@ def build_model(leak, finite_elements, basis, hydration="culcasi2020",
     if transition_thickness:
         u.bpm_transition_thickness.fix(transition_thickness)
     u.h_leakage_factor.fix(leak)
+    if iem_permittivity is not None:
+        for mem in ("AEM", "CEM"):
+            u.relative_permittivity[mem].fix(iem_permittivity)
     for j, n in HYDRATION_SETS[hydration].items():
         u.hydration_number[j] = n
     u.current_density.fix(CURRENT_DENSITY)
@@ -254,13 +258,13 @@ def record(u, tanks, t_s, temperature=TEMPERATURE):
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
-        heat_fraction=HEAT_FRACTION, **config):
+        heat_fraction=HEAT_FRACTION, iem_permittivity=None, **config):
     """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
     the tanks and stack share one temperature, heated by that fraction of the
     stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
     keeps the batch isothermal at TEMPERATURE."""
     m = build_model(leak, finite_elements, basis, hydration,
-                    transition_thickness, **config)
+                    transition_thickness, iem_permittivity, **config)
     u = m.fs.stack
     solver = get_solver()
     v0 = dict(VOLUME0)
@@ -351,6 +355,9 @@ if __name__ == "__main__":
                    "liquid (1 = no losses; default 0.25, calibrated)")
     p.add_argument("--isothermal", action="store_true",
                    help="no heat balance: batch stays at 24 C")
+    p.add_argument("--eps-iem", type=float, default=None,
+                   help="relative permittivity of the AEM and CEM "
+                   "(default: model value)")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
@@ -358,6 +365,7 @@ if __name__ == "__main__":
         transition_thickness=None if a.transition is None else a.transition * 1e-9,
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
         heat_fraction=None if a.isothermal else a.heat_fraction,
+        iem_permittivity=a.eps_iem,
         iem_transport_ions=IEMTransportIons[a.tn_ions],
         bpm_salt_split=BPMSaltSplit[a.bpm_split],
         bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])

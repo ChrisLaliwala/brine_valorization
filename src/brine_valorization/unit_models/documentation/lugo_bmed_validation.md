@@ -195,3 +195,33 @@ Lugo's base CE is already 0.67 over the first 45 min (from Table A1 and the SI F
 - The salt tank still drifts far from electroneutral (+2374 mol m⁻³ at 180 min). Migration is now neutral, so this is from the uncoupled diffusion fluxes, mainly H⁺ through the AEM with $\xi_{\mathrm{H^+}}$.
 
 `salt_face` is a closure of this project, not Lugo's. It points to the physics a coupled (Nernst–Planck with electroneutrality) membrane model would capture, so it is most relevant to `lugo_bmed_updated.py`.
+
+## IEM permittivity tune and the Fig 3a experiment (fourth pass)
+
+**Permittivity.** Lugo gives no $\varepsilon_r$, and $R_m \propto e^{O}$ with $O \propto \varepsilon_r^{-2}$ (P-L2), so $\varepsilon_r$ sets the IEM resistance level. At $\varepsilon_r = 60$ the obstruction factor is $O = 0.52$ (AEM) and $0.59$ (CEM), and the resistances are 30–45 % below Lugo's. Matching the AEM and CEM together needs $\varepsilon_r \approx 45$. This is a little below Fan et al.'s (2022) fitted range of 51–74. It is now the AEM/CEM default. The BPM layers stay at 60, because $R_{BPM}$ is calibrated through the transition thickness. Fine grid, $\xi_{\mathrm{H^+}} = 1.95$, $f = 0.25$:
+
+| 15 → 180 min | $\varepsilon_r = 60$ | 50 | **45** | Lugo |
+|---|---|---|---|---|
+| $R_{AEM}$ (10⁻⁴ Ω m²) | 2.6 → 1.1 | 3.2 → 1.3 | 3.8 → 1.5 | 3.8 → 1.6 |
+| $R_{CEM}$ | 5.4 → 2.5 | 7.0 → 3.2 | 8.4 → 3.8 | 7.3 → 4.7 |
+| $R_{CEM@ERS}$ | 6.8 → 5.0 | 8.7 → 6.1 | 10.6 → 7.1 | 9 → 5.5 |
+| $V_{applied}$ (V) | 16.0 → 13.9 | 16.9 → 14.2 | 17.7 → 14.5 | 17.5 → 14.6 |
+| $V_{cell}$ (V) | 8.4 → 5.5 | 9.3 → 5.8 | 10.1 → 6.1 | 9.5 → 6.0 |
+| Acid / base MARD vs Lugo | 7 % / 37 % | 6 % / 37 % | 5 % / 38 % | |
+| $T$ at 180 min (°C) | 38.8 | 40.0 | 41.1 | ~39 |
+
+- The AEM now matches Lugo throughout.
+- The CEM falls faster than Lugo's: 15 % high at 15 min, 20 % low at 180 min. Our CEM conductivity rises more with the base concentration and temperature.
+- The extra Joule heat raises $T_{180}$ by 2 °C. $f$ was not re-tuned.
+- The concentrations barely change. $\varepsilon_r$ scales every monovalent $D^m$ by the same factor, so the transport numbers are unchanged, and only the diffusion fluxes grow slightly.
+
+**Fig 3a experiment.** The experimental $V_{applied}$ and $V_{cell}$ points (read off Fig 3a at 45–180 min, `lugo_targets.FIG3_EXP`) are now plotted and scored (`score_runs.py`, columns dVaX and dVcX: mean absolute deviation in V).
+
+| Mean abs. deviation from the experiment (V) | $V_{applied}$ | $V_{cell}$ |
+|---|---|---|
+| This model, $\varepsilon_r = 60$ | 1.00 | 2.35 |
+| This model, $\varepsilon_r = 45$ | 0.24 | 1.44 |
+| Lugo model (Fig 3a curves) | ~0.2 | ~1.7 |
+
+- The experimental $V_{cell}$ stays flat at about 8.7 V, while both models fall to about 6 V. This is a disagreement that Lugo's model has too.
+- The experimental "cell voltage" is presumably measured across the stack without the electrodes, so it may include potentials that the model puts in $V_m$, not $V_{cell}$. The experimental $V_{applied}$, which is unambiguous, is matched.

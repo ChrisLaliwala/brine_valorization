@@ -4,7 +4,7 @@
 #   A. Lugo et al. (2026), "Techno-economic and process model of bipolar
 #   membrane electrodialysis ...", J. Membr. Sci. 742, 125113.
 #
-# Equation derivation, closures and interpretation decisions (D1-D18) are in
+# Equation derivation, closures and interpretation decisions (D1-D19) are in
 #   unit_models/documentation/lugo_bmed_equations.md
 # Equation tags used in the comments below (L1, P-L7, S-ilim, ...) refer to
 # that document.
@@ -654,7 +654,10 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         )
         self.relative_permittivity = Var(
             self.membrane_set,
-            initialize=60,
+            # AEM/CEM: 45, tuned to Lugo Fig 3b (R_AEM, R_CEM at 15 min);
+            # BPM layers: 60 (Fan et al. 2022 fit 51-74; R_BPM is calibrated
+            # through bpm_transition_thickness instead)
+            initialize={"AEM": 45, "CEM": 45, "AEL": 60, "CEL": 60},
             bounds=(1, 100),
             units=pyunits.dimensionless,
             doc="Membrane relative permittivity eps_r (D1)",

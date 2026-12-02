@@ -8,6 +8,9 @@ Sources:
     so the comparison uses volume changes.
   - SI Figs D1/D2 (chart4/chart5): acid and base purity of the Lugo model.
     The purity definition is not stated.
+  - Fig 3a experimental points (open squares): read off the figure at 45, 90,
+    135 and 180 min (about +-0.1 V); error bars are approximate half-widths,
+    0 where none is visible.
   - Fig 3a/3b: read off the figure (digitized, about +-5 %); Fig 3 starts at
     15 min.
 """
@@ -38,4 +41,10 @@ FIG3 = {
     "R_CEM": (0.73e-3, 0.47e-3),
     "R_AEM": (0.38e-3, 0.16e-3),
     "R_CEM_ERS": (0.9e-3, 0.55e-3),
+}
+
+# Fig 3a experiment at T_MIN (V): value, error-bar half-width
+FIG3_EXP = {
+    "V_applied": ([16.4, 15.8, 15.3, 14.9], [0.9, 0.2, 0.25, 0.2]),
+    "V_cell": ([8.8, 8.7, 8.6, 8.7], [1.0, 0.7, 0.9, 0.0]),
 }

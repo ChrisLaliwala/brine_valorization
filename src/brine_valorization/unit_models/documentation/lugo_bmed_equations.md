@@ -682,6 +682,5 @@ Both options keep D4: the migration term of a channel is the difference between 
 - **End CEM facing the ERS.** $R = \ell_{CEM}/\kappa$, with $\kappa$ from L5 using only the Na⁺ counter-ion at the Donnan concentration for 740 mol m⁻³ Na⁺. $\kappa_{ERS}$ comes from McCleskey for 0.74 m Na⁺ / 0.37 m SO₄²⁻ at 24 °C (about 7.5 S m⁻¹) and is a fixed variable.
 - **Voltage.** In constant-current mode nothing depends on the voltage, so the stack voltages are Expressions (trapezoid length averages), not Vars. As a Var with an equality constraint, the voltage could not be converged at the batch start, where $V \approx 10^5$ V.
 - **BPM osmosis** uses $L_{p}$ of the two layers in series. BPM electro-osmosis is $\sum n_h J$ of the leaked salt ions only.
-- **Inlet water flow.** MCAS with constant density counts solute mass in the volume. To get the Table 1 flowrates, set $\dot n_{\mathrm{H_2O}} = (
-ho Q - \sum_j C_j M_j Q)/M_{\mathrm{H_2O}}$.
+- **Inlet water flow.** MCAS with constant density counts solute mass in the volume. To get the Table 1 flowrates, set $\dot n_{\mathrm{H_2O}} = (\rho Q - \sum_j C_j M_j Q)/M_{\mathrm{H_2O}}$.
 

@@ -10,14 +10,16 @@ Table A1 (45-180 min), the 180-min values, volume changes at 180 min,
 voltages and BPM resistance at 15 / 180 min, a candidate purity
 (H+/(H+ + Na+) in the acid, OH-/(OH- + Cl-) in the base), the temperature at
 180 min, and the 180-min / 15-min ratios of R_BPM and R_CEM@ERS (Lugo Fig 3b
-trends; the Lugo T of ~39 C is inferred from its ERS trend, not reported).
+trends; the Lugo T of ~39 C is inferred from its ERS trend, not reported),
+and the mean absolute deviation (V) of V_applied and V_cell from the Fig 3a
+experimental points at 45-180 min (dVaX, dVcX).
 """
 
 import csv
 import os
 import sys
 
-from lugo_targets import CONC, DVOL, FIG3, PURITY_180, T_MIN
+from lugo_targets import CONC, DVOL, FIG3, FIG3_EXP, PURITY_180, T_MIN
 
 
 def load(path):
@@ -54,6 +56,8 @@ def score(d):
     s["T_180"] = at(d, "T_C", 180) if "T_C" in d else float("nan")
     for k in ["R_BPM", "R_CEM_ERS"]:
         s[f"{k}_ratio"] = at(d, k, 180) / at(d, k, 15)
+    for k in ["V_applied", "V_cell"]:
+        s[f"{k}_exp_mad"] = sum(abs(at(d, k, t) - v) for t, v in zip(T_MIN, FIG3_EXP[k][0])) / len(T_MIN)
     s["total"] = s["acid_mard"] + s["base_mard"]
     return s
 
@@ -62,7 +66,7 @@ def main(paths):
     hdr = (f"{'run':22s} {'acid':>6s} {'base':>6s} {'H180':>6s} {'OH180':>6s} "
            f"{'dVs':>6s} {'dVa':>6s} {'dVb':>6s} {'Va15':>5s} {'Va180':>5s} "
            f"{'Vc15':>5s} {'Vc180':>5s} {'RBPM':>8s} {'purA':>5s} {'purB':>5s} "
-           f"{'T180':>5s} {'rBPM':>5s} {'rERS':>5s}")
+           f"{'T180':>5s} {'rBPM':>5s} {'rERS':>5s} {'dVaX':>5s} {'dVcX':>5s}")
     print(hdr)
     print(f"{'Lugo target':22s} {0:6.0%} {0:6.0%} {CONC['acid'][-1]:6.0f} "
           f"{CONC['base'][-1]:6.0f} {DVOL['salt'][-1]:6.2f} {DVOL['acid'][-1]:6.2f} "
@@ -70,7 +74,7 @@ def main(paths):
           f"{FIG3['V_cell'][0]:5.1f} {FIG3['V_cell'][1]:5.1f} {FIG3['R_BPM'][0]:8.2e} "
           f"{PURITY_180['acid']:5.3f} {PURITY_180['base']:5.3f} {'~39':>5s} "
           f"{FIG3['R_BPM'][1] / FIG3['R_BPM'][0]:5.2f} "
-          f"{FIG3['R_CEM_ERS'][1] / FIG3['R_CEM_ERS'][0]:5.2f}")
+          f"{FIG3['R_CEM_ERS'][1] / FIG3['R_CEM_ERS'][0]:5.2f} {'':>5s} {'':>5s}")
     out = []
     for p in paths:
         try:
@@ -84,7 +88,8 @@ def main(paths):
               f"{s['dV_acid']:6.2f} {s['dV_base']:6.2f} {s['V_applied_15']:5.1f} "
               f"{s['V_applied_180']:5.1f} {s['V_cell_15']:5.1f} {s['V_cell_180']:5.1f} "
               f"{s['R_BPM_15']:8.2e} {s['pur_acid']:5.3f} {s['pur_base']:5.3f} "
-              f"{s['T_180']:5.1f} {s['R_BPM_ratio']:5.2f} {s['R_CEM_ERS_ratio']:5.2f}")
+              f"{s['T_180']:5.1f} {s['R_BPM_ratio']:5.2f} {s['R_CEM_ERS_ratio']:5.2f} "
+              f"{s['V_applied_exp_mad']:5.2f} {s['V_cell_exp_mad']:5.2f}")
     return out
 
 
