@@ -100,6 +100,46 @@ class BPMSaltSplit(Enum):
 
     selectivity = 0  # Ledingham-style like-charge selectivity, D*C weights
     fixed = 1  # fixed fraction ``bpm_na_fraction``
+    # Culcasi et al. (2022) Eqs 6-11 (Lugo ref [22]): in each layer the
+    # counter-ion carries (1 - c) and the co-ion c of the salt current, with
+    # c = ``bpm_coion_fraction`` (0.01); each channel sees the layer facing it,
+    # so the BPM salt fluxes are not conserved (Lugo replica).
+    culcasi = 2
+
+
+class IEMTransportIons(Enum):
+    """Ions entering the monopolar-membrane transport numbers (Lugo Eq 4).
+
+    all_ions
+        t_j over Na+, Cl-, H+ and OH- (equations doc L4).
+    salt_ions
+        Lugo: "the transport number for the salt ions (Na+ and Cl-) in IEMs"
+        (Section 2.2). t_j is taken over Na+ and Cl- only, so H+ and OH-
+        cross the IEMs by diffusion alone ("proton leakage ... occurs due to
+        the diffusion of protons", Section 3.1).
+    """
+
+    all_ions = 0
+    salt_ions = 1
+
+
+class BPMLimitingCurrent(Enum):
+    """Limiting current of the BPM salt leakage.
+
+    strathmann
+        Per-layer limiting current from the co-ion uptake of each layer
+        (Strathmann et al. 1997, equations doc S-ilim); the smaller layer
+        controls.
+    bulk_salt
+        i_lim = D_NaCl F <C_Na> / (l_BPM / 2) with <C_Na> the mean Na+
+        concentration of the acid and base channels and D_NaCl the solution
+        diffusivity of NaCl. This is the form of the collaborator review [R]
+        (its Eq 24), which Lugo does not print; it is kept as a hypothesis of
+        what Lugo's code does, not as a literature closure.
+    """
+
+    strathmann = 0
+    bulk_salt = 1
 
 
 _IONS = ("Na_+", "Cl_-", "H_+", "OH_-")
@@ -316,6 +356,33 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             default=BPMSaltSplit.selectivity,
             domain=In(BPMSaltSplit),
             description="Na+/Cl- split of the BPM salt-leakage current",
+        ),
+    )
+    CONFIG.declare(
+        "iem_transport_ions",
+        ConfigValue(
+            default=IEMTransportIons.all_ions,
+            domain=In(IEMTransportIons),
+            description="Ions in the IEM transport numbers (Lugo Eq 4)",
+            doc="See IEMTransportIons.",
+        ),
+    )
+    CONFIG.declare(
+        "bpm_limiting_current",
+        ConfigValue(
+            default=BPMLimitingCurrent.strathmann,
+            domain=In(BPMLimitingCurrent),
+            description="BPM limiting-current closure",
+            doc="See BPMLimitingCurrent.",
+        ),
+    )
+    CONFIG.declare(
+        "has_bpm_transition_resistance",
+        ConfigValue(
+            default=False,
+            domain=Bool,
+            description="Add the resistance of the BPM transition layer "
+            "(Strathmann et al. 1997 Eqs 1-5; Lugo Section 2.2.4)",
         ),
     )
 
@@ -606,6 +673,19 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             units=pyunits.dimensionless,
             doc="Na+ share of BPM salt leakage (used if bpm_salt_split=fixed)",
         )
+        self.bpm_coion_fraction = Var(
+            initialize=0.01,
+            bounds=(0, 1),
+            units=pyunits.dimensionless,
+            doc="Co-ion share of a BPM layer's salt current (Culcasi 2022 Eqs 6-7)",
+        )
+        self.bpm_transition_thickness = Var(
+            initialize=2.7e-9,
+            bounds=(0, 1e-6),
+            units=pyunits.m,
+            doc="Total thickness 2*l of the BPM transition layer "
+            "(Strathmann et al. 1997: 2.7 nm)",
+        )
         for v in (
             self.cell_length,
             self.cell_width,
@@ -626,6 +706,8 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             self.electrode_voltage,
             self.ers_conductivity,
             self.bpm_na_fraction,
+            self.bpm_coion_fraction,
+            self.bpm_transition_thickness,
         ):
             v.fix()
 
@@ -764,6 +846,14 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             return total * share
 
         # ---------------- transport numbers (L4) ----------------
+        salt_only = self.config.iem_transport_ions == IEMTransportIons.salt_ions
+
+        def tn_ions(m):
+            """Ions over which the transport numbers of membrane m are taken."""
+            if salt_only and m in _MONOPOLAR:
+                return ("Na_+", "Cl_-")
+            return _IONS
+
         @self.Expression(
             time,
             xdom,
@@ -772,11 +862,14 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             doc="Transport number from the concentrations at one face",
         )
         def trans_num_face(b, t, x, m, ch, j):
+            ions = tn_ions(m)
+            if j not in ions:
+                return 0
             num = {
                 k: b.charge[k] ** 2
                 * b.diffusivity_membrane[t, x, m, k]
                 * b.conc_membrane[t, x, m, ch, k]
-                for k in _IONS
+                for k in ions
             }
             return num[j] / sum(num.values())
 
@@ -789,12 +882,15 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         )
         def trans_num_avg(b, t, x, m, j):
             an, ca = _ANODE_SIDE[m], _CATHODE_SIDE[m]
+            ions = tn_ions(m)
+            if j not in ions:
+                return 0
             num = {
                 k: b.charge[k] ** 2
                 * b.diffusivity_membrane[t, x, m, k]
                 * 0.5
                 * (b.conc_membrane[t, x, m, an, k] + b.conc_membrane[t, x, m, ca, k])
-                for k in _IONS
+                for k in ions
             }
             return num[j] / sum(num.values())
 
@@ -906,8 +1002,17 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                 / (b.membrane_thickness[lay] * smooth_max(2 * tstar - 1, 1e-3, 1e-5))
             )
 
-        @self.Expression(time, xdom, doc="BPM limiting current, smaller layer")
+        bulk_ilim = self.config.bpm_limiting_current == BPMLimitingCurrent.bulk_salt
+
+        @self.Expression(time, xdom, doc="BPM limiting current")
         def bpm_limiting_current(b, t, x):
+            if bulk_ilim:
+                c_na = 0.5 * (conc("acid", t, x, "Na_+") + conc("base", t, x, "Na_+"))
+                l_bpm = b.membrane_thickness["AEL"] + b.membrane_thickness["CEL"]
+                return pyunits.convert(
+                    b.diffusivity_channel_salt["salt"] * F * c_na / (l_bpm / 2),
+                    to_units=pyunits.A / pyunits.m**2,
+                )
             return smooth_min(
                 b.bpm_layer_limiting_current[t, x, "AEL"],
                 b.bpm_layer_limiting_current[t, x, "CEL"],
@@ -942,20 +1047,29 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             eps = 1e-30 * pyunits.m**2 / pyunits.s * pyunits.mol / pyunits.m**3
             return (wna + 0.5 * eps) / (wna + wcl + eps)
 
+        culcasi = self.config.bpm_salt_split == BPMSaltSplit.culcasi
+
         @self.Expression(
             time,
             xdom,
+            self.bpm_layer_set,
             self.ion_set,
-            doc="Ion flux across the BPM from base to acid (anode->cathode "
-            "positive); salt leakage only",
+            doc="Salt-ion flux across the BPM from base to acid (anode->cathode "
+            "positive) as seen by the channel facing the layer",
         )
-        def flux_bpm(b, t, x, j):
+        def flux_bpm(b, t, x, lay, j):
             ts = b.bpm_salt_trans_num[t, x]
             i_f = b.current_density[t] / F
+            if culcasi:
+                c = b.bpm_coion_fraction
+                # counter-ion of the AEL is Cl-, of the CEL Na+
+                na = c if lay == "AEL" else 1 - c
+            else:
+                na = b.bpm_na_share[t, x]
             if j == "Na_+":
-                return b.bpm_na_share[t, x] * ts * i_f
+                return na * ts * i_f
             if j == "Cl_-":
-                return -(1 - b.bpm_na_share[t, x]) * ts * i_f
+                return -(1 - na) * ts * i_f
             return 0 * pyunits.mol / pyunits.m**2 / pyunits.s
 
         @self.Expression(time, xdom, doc="Water-splitting rate in the BPM")
@@ -965,12 +1079,13 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
         @self.Expression(
             time,
             xdom,
+            self.bpm_layer_set,
             doc="Water flux across the BPM from base to acid (electro-osmosis "
-            "of leaked salt + osmosis)",
+            "of leaked salt + osmosis) as seen by the channel facing the layer",
         )
-        def flux_water_bpm(b, t, x):
+        def flux_water_bpm(b, t, x, lay):
             lp_bpm = 1 / (1 / lp(t, x, "AEL") + 1 / lp(t, x, "CEL"))
-            eosm = sum(b.hydration_number[j] * b.flux_bpm[t, x, j] for j in _IONS)
+            eosm = sum(b.hydration_number[j] * b.flux_bpm[t, x, lay, j] for j in _IONS)
             osm = (
                 b.dens_water
                 / b.mw_water
@@ -991,11 +1106,11 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             if ch == "salt":
                 return b.flux_ion[t, x, "AEM", "salt", j] - b.flux_ion[t, x, "CEM", "salt", j]
             if ch == "base":
-                f = b.flux_ion[t, x, "CEM", "base", j] - b.flux_bpm[t, x, j]
+                f = b.flux_ion[t, x, "CEM", "base", j] - b.flux_bpm[t, x, "AEL", j]
                 if j == "OH_-":
                     f = f + b.bpm_water_splitting[t, x]
                 return f
-            f = b.flux_bpm[t, x, j] - b.flux_ion[t, x, "AEM", "acid", j]
+            f = b.flux_bpm[t, x, "CEL", j] - b.flux_ion[t, x, "AEM", "acid", j]
             if j == "H_+":
                 f = f + b.bpm_water_splitting[t, x]
             return f
@@ -1009,11 +1124,11 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
             if ch == "base":
                 return (
                     b.flux_water[t, x, "CEM", "base"]
-                    - b.flux_water_bpm[t, x]
+                    - b.flux_water_bpm[t, x, "AEL"]
                     - 0.5 * b.bpm_water_splitting[t, x]
                 )
             return (
-                b.flux_water_bpm[t, x]
+                b.flux_water_bpm[t, x, "CEL"]
                 - b.flux_water[t, x, "AEM", "acid"]
                 - 0.5 * b.bpm_water_splitting[t, x]
             )
@@ -1123,7 +1238,24 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                 to_units=pyunits.ohm * pyunits.m**2,
             )
 
-        @self.Expression(time, xdom, doc="BPM areal resistance (Ledingham 2024 Eq 28)")
+        has_tr = self.config.has_bpm_transition_resistance
+        # Strathmann et al. (1997) Eqs 1-5: the transition region holds only
+        # water-ionization H+ and OH- (C = sqrt(K_w) each), so
+        # R_tr = 2l / kappa_tr, kappa_tr = F^2/(RT) (D_H + D_OH) sqrt(K_w).
+        # Written here inside the RT/F^2 bracket of Eq 28 as 2l/(D sqrt(K_w)).
+        transition = (
+            self.bpm_transition_thickness
+            / (
+                (self.diffusivity_solution["H_+"] + self.diffusivity_solution["OH_-"])
+                * sqrt(self.water_ionization_constant)
+            )
+            if has_tr
+            else 0 * pyunits.m**2 * pyunits.s / pyunits.mol
+        )
+
+        @self.Expression(
+            time, xdom, doc="BPM areal resistance (Ledingham 2024 Eq 28 + transition)"
+        )
         def resistance_bpm(b, t, x):
             return pyunits.convert(
                 R
@@ -1134,6 +1266,7 @@ class LugoBMEDData(InitializationMixin, UnitModelBlockData):
                     / (b.diffusivity_membrane[t, x, "AEL", "OH_-"] * b.fixed_charge["AEL"])
                     + b.membrane_thickness["CEL"]
                     / (b.diffusivity_membrane[t, x, "CEL", "H_+"] * b.fixed_charge["CEL"])
+                    + transition
                 ),
                 to_units=pyunits.ohm * pyunits.m**2,
             )

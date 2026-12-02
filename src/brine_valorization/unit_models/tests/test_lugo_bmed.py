@@ -23,6 +23,9 @@ from watertap.property_models.multicomp_aq_sol_prop_pack import (
 from brine_valorization.unit_models.lugo_bmed import (
     LugoBMED,
     TransportNumberBasis,
+    IEMTransportIons,
+    BPMSaltSplit,
+    BPMLimitingCurrent,
     mccleskey_conductivity,
 )
 
@@ -195,3 +198,45 @@ def test_solve_batch_start_lumped():
     assert 10 < oh < 100
     # Nearly ion-free channels give a very large solution resistance
     assert value(u.voltage_applied[0]) > 1e3
+
+
+@pytest.mark.core
+@pytest.mark.component
+def test_lugo_replica_switches(solved_mid):
+    """Lugo-replica options: salt-ion transport numbers, Culcasi BPM split,
+    bulk-salt BPM limiting current and the BPM transition layer."""
+    m = build(
+        MID,
+        finite_elements=2,
+        iem_transport_ions=IEMTransportIons.salt_ions,
+        bpm_salt_split=BPMSaltSplit.culcasi,
+        bpm_limiting_current=BPMLimitingCurrent.bulk_salt,
+        has_bpm_transition_resistance=True,
+    )
+    u = m.fs.unit
+    assert degrees_of_freedom(m) == 0
+    assert_units_consistent(m)
+    u.initialize()
+    res = get_solver().solve(m)
+    assert_optimal_termination(res)
+    x1 = u.salt.length_domain.last()
+    # H+ and OH- carry no IEM current: the AEM H+ flux is diffusion only
+    for ch in ["acid", "salt"]:
+        assert value(u.flux_migration[0, x1, "AEM", ch, "H_+"]) == 0
+        assert value(u.trans_num_face[0, x1, "AEM", ch, "Na_+"]) + value(
+            u.trans_num_face[0, x1, "AEM", ch, "Cl_-"]
+        ) == pytest.approx(1, rel=1e-9)
+    # Culcasi: each layer passes 0.99 of the salt current as its counter-ion
+    ts_i = value(u.bpm_salt_trans_num[0, x1] * u.current_density[0]) / 96485.33
+    assert value(u.flux_bpm[0, x1, "CEL", "Na_+"]) == pytest.approx(0.99 * ts_i, rel=1e-4)
+    assert value(u.flux_bpm[0, x1, "AEL", "Cl_-"]) == pytest.approx(-0.99 * ts_i, rel=1e-4)
+    # Bulk-salt limiting current: D_NaCl F <C_Na> / (l_BPM / 2)
+    c_na = 0.5 * sum(
+        value(getattr(u, ch).properties[0, x1].conc_mol_phase_comp["Liq", "Na_+"])
+        for ch in ["acid", "base"]
+    )
+    ilim = value(u.diffusivity_channel_salt["salt"]) * 96485.33 * c_na / 3e-4
+    assert value(u.bpm_limiting_current[0, x1]) == pytest.approx(ilim, rel=1e-4)
+    # Transition layer: Strathmann 2l = 2.7 nm adds ~4.9e-4 ohm m2
+    ref = value(solved_mid.fs.unit.resistance_bpm[0, x1])
+    assert value(u.resistance_bpm[0, x1]) - ref == pytest.approx(4.9e-4, rel=0.03)

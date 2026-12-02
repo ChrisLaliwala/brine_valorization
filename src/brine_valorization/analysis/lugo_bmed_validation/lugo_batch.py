@@ -33,6 +33,9 @@ from watertap.property_models.multicomp_aq_sol_prop_pack import (
 from brine_valorization.unit_models.lugo_bmed import (
     LugoBMED,
     TransportNumberBasis,
+    IEMTransportIons,
+    BPMSaltSplit,
+    BPMLimitingCurrent,
 )
 
 IONS = ["Na_+", "Cl_-", "H_+", "OH_-"]
@@ -106,7 +109,10 @@ HYDRATION_SETS = {
 }
 
 
-def build_model(leak, finite_elements, basis, hydration="marcus"):
+def build_model(leak, finite_elements, basis, hydration="marcus",
+                transition_thickness=None, **config):
+    """Build the stack. ``config`` is passed to LugoBMED; a
+    ``transition_thickness`` (m) switches the BPM transition layer on."""
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.props = MCASParameterBlock(
@@ -120,8 +126,12 @@ def build_model(leak, finite_elements, basis, hydration="marcus"):
         property_package=m.fs.props,
         finite_elements=finite_elements,
         transport_number_basis=basis,
+        has_bpm_transition_resistance=transition_thickness is not None,
+        **config,
     )
     u = m.fs.stack
+    if transition_thickness is not None:
+        u.bpm_transition_thickness.fix(transition_thickness)
     u.h_leakage_factor.fix(leak)
     for j, n in HYDRATION_SETS[hydration].items():
         u.hydration_number[j] = n
@@ -206,11 +216,16 @@ def record(u, tanks, t_s):
 
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
-        hydration="marcus"):
-    m = build_model(leak, finite_elements, basis, hydration)
+        hydration="marcus", transition_thickness=None, salt_volume=None,
+        **config):
+    m = build_model(leak, finite_elements, basis, hydration,
+                    transition_thickness, **config)
     u = m.fs.stack
     solver = get_solver()
-    tanks = {ch: Tank(VOLUME0[ch], CONC0[ch]) for ch in CHANNELS}
+    v0 = dict(VOLUME0)
+    if salt_volume is not None:
+        v0["salt"] = salt_volume
+    tanks = {ch: Tank(v0[ch], CONC0[ch]) for ch in CHANNELS}
     x0, x1 = u.salt.length_domain.first(), u.salt.length_domain.last()
     rows = []
     dt = dt_min * 60
@@ -272,7 +287,22 @@ if __name__ == "__main__":
         choices=[b.name for b in TransportNumberBasis],
     )
     p.add_argument("--hydration", default="marcus", choices=list(HYDRATION_SETS))
+    p.add_argument("--tn-ions", default="all_ions",
+                   choices=[b.name for b in IEMTransportIons])
+    p.add_argument("--bpm-split", default="selectivity",
+                   choices=[b.name for b in BPMSaltSplit])
+    p.add_argument("--bpm-ilim", default="strathmann",
+                   choices=[b.name for b in BPMLimitingCurrent])
+    p.add_argument("--transition", type=float, default=None,
+                   help="BPM transition-layer thickness 2l in nm (enables it)")
+    p.add_argument("--salt-v0", type=float, default=None,
+                   help="initial salt tank volume, L (Table 1: 2)")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
-        hydration=a.hydration)
+        hydration=a.hydration,
+        transition_thickness=None if a.transition is None else a.transition * 1e-9,
+        salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
+        iem_transport_ions=IEMTransportIons[a.tn_ions],
+        bpm_salt_split=BPMSaltSplit[a.bpm_split],
+        bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])

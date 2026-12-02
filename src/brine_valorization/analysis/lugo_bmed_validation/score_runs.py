@@ -1,0 +1,83 @@
+"""
+Score quasi-steady batch runs (lugo_batch.py CSVs) against the Lugo model
+outputs in lugo_targets.py.
+
+Usage:
+    python score_runs.py run1.csv run2.csv ...
+
+Columns: mean absolute relative deviation of acid H+ and base OH- from SI
+Table A1 (45-180 min), the 180-min values, volume changes at 180 min,
+voltages and BPM resistance at 15 / 180 min, and a candidate purity
+(H+/(H+ + Na+) in the acid, OH-/(OH- + Cl-) in the base).
+"""
+
+import csv
+import os
+import sys
+
+from lugo_targets import CONC, DVOL, FIG3, PURITY_180, T_MIN
+
+
+def load(path):
+    with open(path) as f:
+        rows = list(csv.DictReader(f))
+    return {k: [float(r[k]) for r in rows] for k in rows[0]}
+
+
+def at(d, col, t):
+    """Linear interpolation of column col at time t (min)."""
+    ts = d["t_min"]
+    for k in range(1, len(ts)):
+        if ts[k] >= t - 1e-9:
+            w = (t - ts[k - 1]) / (ts[k] - ts[k - 1])
+            return d[col][k - 1] + w * (d[col][k] - d[col][k - 1])
+    return d[col][-1]
+
+
+def score(d):
+    s = {}
+    for ch, col in [("acid", "acid_H_+"), ("base", "base_OH_-")]:
+        dev = [at(d, col, t) / ref - 1 for t, ref in zip(T_MIN, CONC[ch])]
+        s[f"{ch}_mard"] = sum(abs(x) for x in dev) / len(dev)
+        s[f"{ch}_180"] = at(d, col, 180)
+    for ch in ["salt", "acid", "base"]:
+        s[f"dV_{ch}"] = at(d, f"V_{ch}_L", 180) - d[f"V_{ch}_L"][0]
+    for k in ["V_applied", "V_cell", "R_BPM"]:
+        s[f"{k}_15"] = at(d, k, 15)
+        s[f"{k}_180"] = at(d, k, 180)
+    h, na = at(d, "acid_H_+", 180), at(d, "acid_Na_+", 180)
+    oh, cl = at(d, "base_OH_-", 180), at(d, "base_Cl_-", 180)
+    s["pur_acid"] = h / (h + na)
+    s["pur_base"] = oh / (oh + cl)
+    s["total"] = s["acid_mard"] + s["base_mard"]
+    return s
+
+
+def main(paths):
+    hdr = (f"{'run':22s} {'acid':>6s} {'base':>6s} {'H180':>6s} {'OH180':>6s} "
+           f"{'dVs':>6s} {'dVa':>6s} {'dVb':>6s} {'Va15':>5s} {'Va180':>5s} "
+           f"{'Vc15':>5s} {'Vc180':>5s} {'RBPM':>8s} {'purA':>5s} {'purB':>5s}")
+    print(hdr)
+    print(f"{'Lugo target':22s} {0:6.0%} {0:6.0%} {CONC['acid'][-1]:6.0f} "
+          f"{CONC['base'][-1]:6.0f} {DVOL['salt'][-1]:6.2f} {DVOL['acid'][-1]:6.2f} "
+          f"{DVOL['base'][-1]:6.2f} {FIG3['V_applied'][0]:5.1f} {FIG3['V_applied'][1]:5.1f} "
+          f"{FIG3['V_cell'][0]:5.1f} {FIG3['V_cell'][1]:5.1f} {FIG3['R_BPM'][0]:8.2e} "
+          f"{PURITY_180['acid']:5.3f} {PURITY_180['base']:5.3f}")
+    out = []
+    for p in paths:
+        try:
+            s = score(load(p))
+        except Exception as e:  # incomplete run
+            print(f"{os.path.basename(p):22s} unreadable ({e})")
+            continue
+        out.append((p, s))
+        print(f"{os.path.basename(p)[:-4]:22s} {s['acid_mard']:6.0%} {s['base_mard']:6.0%} "
+              f"{s['acid_180']:6.0f} {s['base_180']:6.0f} {s['dV_salt']:6.2f} "
+              f"{s['dV_acid']:6.2f} {s['dV_base']:6.2f} {s['V_applied_15']:5.1f} "
+              f"{s['V_applied_180']:5.1f} {s['V_cell_15']:5.1f} {s['V_cell_180']:5.1f} "
+              f"{s['R_BPM_15']:8.2e} {s['pur_acid']:5.3f} {s['pur_base']:5.3f}")
+    return out
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

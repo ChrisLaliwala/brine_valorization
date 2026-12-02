@@ -1,0 +1,41 @@
+"""
+Lugo et al. (2026) model outputs used as replication targets.
+
+Sources:
+  - SI Table A1: acid H+ and base OH- tank concentrations (Lugo model column).
+  - SI Fig C1 (chart data embedded in the SI .docx, chart3): tank volumes of
+    the Lugo model. Its salt tank starts at 2.26 L, not the 2 L of Table 1,
+    so the comparison uses volume changes.
+  - SI Figs D1/D2 (chart4/chart5): acid and base purity of the Lugo model.
+    The purity definition is not stated.
+  - Fig 3a/3b: read off the figure (digitized, about +-5 %); Fig 3 starts at
+    15 min.
+"""
+
+T_MIN = [45, 90, 135, 180]
+
+# SI Table A1, Lugo model column (mol/m3)
+CONC = {
+    "acid": [1009.6, 1480.1, 1691.2, 1770.8],
+    "base": [966.9, 1498.8, 1771.9, 1895.8],
+}
+
+# SI Fig C1, Lugo model: volume change from t = 0 (L)
+DVOL = {
+    "salt": [2.104 - 2.2596, 1.960 - 2.2596, 1.830 - 2.2596, 1.709 - 2.2596],
+    "acid": [1.191 - 1.0005, 1.375 - 1.0005, 1.559 - 1.0005, 1.749 - 1.0005],
+    "base": [1.206 - 1.0005, 1.407 - 1.0005, 1.602 - 1.0005, 1.798 - 1.0005],
+}
+
+# SI Figs D1/D2, Lugo model purity at 180 min
+PURITY_180 = {"acid": 0.869, "base": 0.902}
+
+# Fig 3a / 3b, Lugo model, at 15 min and 180 min
+FIG3 = {
+    "V_applied": (17.5, 14.6),
+    "V_cell": (9.5, 6.0),
+    "R_BPM": (1.35e-3, 1.0e-3),  # ohm m2
+    "R_CEM": (0.73e-3, 0.47e-3),
+    "R_AEM": (0.38e-3, 0.16e-3),
+    "R_CEM_ERS": (0.9e-3, 0.55e-3),
+}
