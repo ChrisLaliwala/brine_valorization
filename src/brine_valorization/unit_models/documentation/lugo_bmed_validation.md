@@ -1,6 +1,6 @@
 # Validation of `lugo_bmed` against Lugo et al. (2026) Figs 2–3 (Phase 3)
 
-**Status: second pass (Lugo-replica switches), 2026-12-02.** The goal of `lugo_bmed.py` is to reproduce Lugo's model, including its approximations. The second pass (section "Lugo-replica switches" below) brings the acid and the voltages close to Lugo; the base remains about 40 % high. The first-pass results are kept below for reference; the figures are from the second pass.
+**Status: third pass (replica switches + temperature), 2026-12-02.** The goal of `lugo_bmed.py` is to reproduce Lugo's model, including its approximations. The second pass (section "Lugo-replica switches") brings the acid and the voltages close to Lugo. The third pass (section "Temperature") adds Lugo's temperature model, which reproduces the falling resistances of Fig 3b. The base remains about 37 % high. The first-pass results are kept for reference; the figures are from the third pass.
 
 ## Method
 
@@ -112,6 +112,53 @@ With $\xi_{\mathrm{H^+}} = 1.95$ (Lugo's "increase of 95 %"):
 ### Remaining differences
 
 1. **Base 37–45 % high.** In Lugo's model about a third of the OH⁻ is already lost in the first 45 min (base CE ≈ 0.67), and the acid and base CEs are nearly equal throughout (0.69 / 0.67 in the first 45 min, 0.26 / 0.33 in the last). Here the base CE starts near 0.85 and the acid and base diverge. No identified switch reproduces this without breaking the acid.
-2. **Temperature.** Lugo models it (§2.2.1: "Temperature changes throughout operation were adapted from the modeling work presented in Ref. [47]", heat capacities from [48]; solution diffusivities, viscosities, densities, conductivities and osmotic coefficients are temperature dependent). This is why all of Lugo's Fig 3b resistances fall with time, including the ERS term, whose composition is constant. This model is isothermal. Next step: temperature-dependent diffusivities in the stack, plus a heat balance on the tanks following Peng et al. 2024 [47] (needs the paper).
+2. **Temperature** (done in the third pass, below). Lugo models it (§2.2.1: "Temperature changes throughout operation were adapted from the modeling work presented in Ref. [47]", heat capacities from [48]; solution diffusivities, viscosities, densities, conductivities and osmotic coefficients are temperature dependent). This is why all of Lugo's Fig 3b resistances fall with time, including the ERS term, whose composition is constant. This model is isothermal. Next step: temperature-dependent diffusivities in the stack, plus a heat balance on the tanks following Peng et al. 2024 [47] (needs the paper).
 3. **Water balance.** Lugo's three tank volumes gain about 1 L in total over 180 min (SI Fig C1), so his water balance does not close; this model conserves water. The acid and base gains match, so the difference is in the salt tank.
 4. **Tank electroneutrality.** Still violated (acid −475, salt +851 mol m⁻³ net charge at 180 min, $\xi_{\mathrm{H^+}} = 1.95$). This is inherent to the uncoupled fluxes and is left for `lugo_bmed_updated.py`.
+
+## Temperature (third pass)
+
+Lugo §2.2.1: "Temperature changes throughout operation were adapted from the modeling work presented in Ref. [47]" (Peng et al. 2024), with solution heat capacities from Ref. [48] (Laliberté 2009), and diffusivities, viscosities and conductivities that depend on temperature. Implemented as:
+
+- **Stack** (`has_temperature_dependence`, default on): solution diffusivities $D_j(T) = D_j(25\,°C)\,(T/T_{ref})\,\eta_w(T_{ref})/\eta_w(T)$ (Stokes–Einstein; the water viscosity is Laliberté 2009 Eq 6). The same factor scales the water diffusivity in $L_p$, the DBL diffusivities, the transition-layer conductivity and the BPM limiting current; the kinematic viscosity scales with $\eta_w(T)/\eta_w(T_{ref})$; the ERS conductivity follows McCleskey $\kappa(T)$. Lugo's own source for the diffusivity correction (Krauss & Spinks 1954, ref [36]) is not in the library, so the Stokes–Einstein form is this model's choice. Each stack pass stays isothermal at the tank temperature.
+- **Batch** (`lugo_batch.py`): the three tanks and the stack share one temperature, $\sum_i m_i c_{p,i}\,dT/dt = f\,I\,(V_{cell} - V_t)$. The right side is Peng's main-circuit Joule heat (Appendix D, Eqs D1–D2, compartments and membranes); the duct and slot terms are dropped, as Lugo states. $c_{p,i}$ is from Laliberté Eqs 9–12, with NaCl, HCl and NaOH coefficients from the paper's SI spreadsheets (`heat_capacity.py`). The heating voltage is capped at the 30 V of Lugo's supply (§2.1), because the nearly ion-free acid and base give about 10⁵ V at $t = 0$.
+- **Heat fraction $f$ (calibrated, 0.25).** Peng's model has no heat-loss term, and $f = 1$ heats the liquid to 68 °C at 180 min. Lugo does not report the temperature. Its Fig 3b ERS resistance falls by a factor of 1.35 from 15 to 180 min, which for 0.37 M Na₂SO₄ (McCleskey) means about 25 → 39 °C. $f = 0.25$ gives 26 → 38.9 °C.
+
+Coarse screen of $f$ ($\xi_{\mathrm{H^+}} = 1.95$):
+
+| $f$ | T at 180 min | Acid / base MARD | $V_{applied}$ 15 → 180 | $V_{cell}$ 15 → 180 | $R_{BPM}$ 180/15 | $R_{CEM@ERS}$ 180/15 |
+|---|---|---|---|---|---|---|
+| isothermal | 24.0 °C | 5 % / 40 % | 16.4 → 15.7 V | 8.8 → 7.5 V | 1.00 | 1.00 |
+| 0.15 | 33.5 °C | 5 % / 38 % | 16.1 → 14.4 | 8.6 → 6.1 | 0.84 | 0.81 |
+| **0.25** | **38.9 °C** | 7 % / 37 % | 16.0 → 13.9 | 8.4 → 5.5 | 0.77 | 0.73 |
+| 0.4 | 46.1 °C | 9 % / 35 % | 15.7 → 13.3 | 8.2 → 4.8 | 0.69 | 0.65 |
+| 1 | 68.1 °C | 18 % / 28 % | 15.0 → 12.2 | 7.4 → 3.5 | 0.54 | 0.49 |
+| Lugo | ~39 °C (inferred) | — | 17.5 → 14.6 | 9.5 → 6.0 | 0.74 | 0.61 |
+
+### Fine grid, replica defaults with temperature ($f = 0.25$)
+
+| $\xi_{\mathrm{H^+}}$ | 45 min acid / base | 90 min | 135 min | 180 min |
+|---|---|---|---|---|
+| 1 | 1196 (+18 %) / 1325 (+37 %) | 1719 (+16 %) / 2033 (+36 %) | 1957 (+16 %) / 2412 (+36 %) | 2045 (+15 %) / 2604 (+37 %) |
+| 1.95 | 1113 (+10 %) / 1325 (+37 %) | 1502 (+1 %) / 2029 (+35 %) | 1610 (−5 %) / 2407 (+36 %) | 1588 (−10 %) / 2618 (+38 %) |
+| 20 | 680 (−33 %) / 1319 (+36 %) | 945 (−36 %) / 2014 (+34 %) | 1173 (−31 %) / 2379 (+34 %) | 1341 (−24 %) / 2550 (+35 %) |
+
+With $\xi_{\mathrm{H^+}} = 1.95$, from 15 to 180 min (Lugo Fig 3b, digitized, in brackets):
+
+| Quantity | This model | Lugo model |
+|---|---|---|
+| Liquid temperature | 26 → 38.8 °C | not reported |
+| $V_{applied}$ | 16.0 → 13.9 V | 17.5 → 14.6 V |
+| $V_{cell}$ | 8.4 → 5.5 V | 9.5 → 6.0 V |
+| $V_m$ | 3.6 → 4.4 V | 4 → 4.5 V |
+| $R_{BPM}$ | 1.33 → 1.01×10⁻³ Ω m² | 1.35 → 1.0×10⁻³ |
+| $R_{CEM}$ | 5.4 → 2.6×10⁻⁴ | 7.3 → 4.7×10⁻⁴ |
+| $R_{AEM}$ | 2.6 → 1.1×10⁻⁴ | 3.8 → 1.6×10⁻⁴ |
+| $R_{CEM@ERS}$ | 6.8 → 5.0×10⁻⁴ | 9 → 5.5×10⁻⁴ |
+| Acid / base purity at 180 min | 0.827 / 0.890 | 0.869 / 0.902 |
+
+Findings:
+
+1. The temperature model reproduces the shape of Fig 3: every resistance now falls with time, and $R_{BPM}$ matches Lugo's to within 2 % at both ends.
+2. The IEM resistances are 30–40 % below Lugo's at both ends. Since the trend is right, this is a level difference (εr, X_cc, or Lugo's conductivity averaging), not a temperature effect. It accounts for most of the 1.1 V gap in $V_{cell}$ at 15 min.
+3. Heating raises the H⁺ leakage (higher $D$), so the acid with $\xi_{\mathrm{H^+}} = 1.95$ now peaks near 135 min and ends 10 % low. The base improves only slightly (+40 % → +37 %), so temperature is not the missing OH⁻ loss.
