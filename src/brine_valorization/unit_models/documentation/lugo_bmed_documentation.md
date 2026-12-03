@@ -1005,7 +1005,7 @@ See `lugo_bmed_updated.md`.
 
 Each equation in Section 5 and Sections 7–8 is followed by a *Source:* line giving the reference and its equation number. Equation numbers were checked against the PDFs in the project Zotero library. "Lugo ref. [n]" is the reference number in Lugo et al. (2026).
 
-- **Lugo 2026**: A. Lugo et al., Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modelling and validation, *J. Membr. Sci.* 742 (2026) 125113. doi:10.1016/j.memsci.2025.125113
+- **Lugo 2026**: A. Lugo et al., Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modeling and system design evaluation, *J. Membr. Sci.* 742 (2026) 125113. doi:10.1016/j.memsci.2025.125113
 - **Culcasi 2020**: A. Culcasi et al., On the modelling of an acid/base flow battery, *Appl. Energy* 277 (2020) 115576. doi:10.1016/j.apenergy.2020.115576 (Lugo ref. [21])
 - **Culcasi 2022**: A. Culcasi et al., A comprehensive multi-scale model for bipolar membrane electrodialysis (BMED), *Chem. Eng. J.* 437 (2022) 135317. doi:10.1016/j.cej.2022.135317 (Lugo ref. [22])
 - **Fan 2022**: H. Fan et al., Counterion mobility in ion-exchange membranes: spatial effect and valency-dependent electrostatic interaction, *ACS ES&T Eng.* 2 (2022) 1274–1286. doi:10.1021/acsestengg.1c00457 (Lugo ref. [57])
