@@ -91,7 +91,7 @@ Membrane structure and Mackie–Meares diffusivities with $\xi_{\mathrm{H^+}}$ o
 
 ### 2.5 Degrees of freedom and initialization
 
-The new `membrane_field` variables are matched one-to-one by `eq_membrane_current`, so the inputs are the same as the replica's (minus permselectivity). `initialize_build` sets $\psi$ from the ohmic estimate $i\ell F/(RT\bar\kappa)$ before the two-stage solve. The batch start, with nearly ion-free acid and base, solves directly.
+The new `membrane_field` variables are matched one-to-one by `eq_membrane_current`, so the inputs are the same as the replica's (minus permselectivity). `initialize_build` sets $\psi$ from the ohmic estimate $i\ell F/(RT\bar\kappa)$ before the two-stage solve. The batch start, with nearly ion-free acid and base, solves directly. With `has_nonideal_donnan` the two stages are solved with ideal Donnan and ideal solution activities, followed by a continuation to Donnan–Manning and a final solve with Pitzer activities (Section 3.7).
 
 ---
 
@@ -333,3 +333,68 @@ The concentration dependence is not settled, though. The non-ideal Donnan factor
 3. Activities in the membrane potentials.
 4. Deswelling, if step 2 leaves the late-time rates off.
 5. Wien/catalyst only together with a constant-voltage mode.
+
+### 3.7 Measured cost and benefit of steps 1–2
+
+Steps 1 and 2 are implemented as config flags on `LugoBMEDUpdated`, all off by default:
+- `has_kw_temperature_dependence`: $pK_w(T)$ of Harned & Robinson (1940), 13.995 at 25 °C.
+- `has_nonideal_donnan`: Donnan–Manning sorption (Kitto & Kamcev 2022, Eqs 16–21, 1:1 ions, $\xi_M \ge 1$) with Pitzer single-ion activities in the solution (`pitzer.py`, PHREEQC `pitzer.dat` parameters, within 0.4 % of Reaktoro).
+- `has_manning_coion_diffusivity`: Manning–Meares co-ion diffusivity (Kamcev et al. 2018, Eq 17) in place of $\exp(-O z^2)$ for co-ions.
+
+$\xi_M = 2$ is not fitted. It is the "rough first approximation for commercial IEMs" of Kitto & Kamcev (2022). Tests are in `tests/test_lugo_bmed_options.py`.
+
+Each variant was run through `analysis/lugo_bmed_validation/benchmark_variants.py`:
+- **Stress test:** cold-start `initialize()` + solve at 40 Latin-hypercube points: salt 0.5–5 M, acid/base 1 mM–2.5 M with up to 0.3 M NaCl, 15–50 °C, 100–1000 A m⁻².
+- **Jump test:** a solve from the converged ≈90-min batch state straight to each of the 40 points, without re-initializing. This measures the basin of attraction.
+- **Batch:** the calibrated 180-min run of Section 3.4 (hold-up 0.3 L, $f$ = 0.25, 30 V limit, 1-min steps).
+
+| Variant | $\xi_{\mathrm{H^+}}$ | Vars / eqs | Init (s) | Stress OK | Jump OK | Batch IPOPT its | Acid MARD | Base MARD | $V_{app}$ MAD (V) | $V_{stack}$ MAD (V) | $\Delta V_{salt}$ (L) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 8 (fitted) | 964 / 870 | 2.0 | 40/40 | 28/40 | 2133 | **7.4 %** | **2.7 %** | **0.063** | 0.40 | −0.94 |
+| $K_w(T)$ | 8 | 964 / 870 | 2.0 | 40/40 | 28/40 | 2190 | 7.3 % | 2.7 % | 0.46 | 0.63 | −0.94 |
+| $K_w(T)$, $2l$ rescaled to 5.45 nm | 8 | 964 / 870 | 2.0 | 40/40 | 28/40 | 2272 | 7.4 % | 2.7 % | 0.26 | 0.57 | −0.94 |
+| co-ion mobility only | 1 | 1004 / 906 | 2.0 | 40/40 | 23/40 | 1845 | 27 % | 11 % | 0.41 | 0.56 | −1.28 |
+| Donnan–Manning only | 1 | 1076 / 978 | 4.4 | 37/40 | 20/40 | 2884 | 25 % | 5.4 % | 0.25 | 0.45 | −1.27 |
+| **Donnan–Manning + co-ion mobility** | **1** | 1076 / 978 | 4.4 | 40/40 | 21/40 | 2129 | 13 % | 4.8 % | 0.083 | **0.34** | −1.03 |
+
+Experiment: $\Delta V_{salt}$ = −0.52 L.
+
+Wall time: the batch takes 1035 s with both non-ideal options, against 941 s for the baseline (+10 %), run back to back on the same machine. Per IPOPT iteration it is about 10 % slower, from the Pitzer evaluations; the iteration counts are the same.
+
+Acid H⁺ (mol m⁻³) at 45 / 90 / 135 / 180 min:
+
+| | 45 | 90 | 135 | 180 |
+|---|---|---|---|---|
+| experiment | 705 | 1242 | 1513 | 1772 |
+| baseline ($\xi_{\mathrm{H^+}}$ = 8) | 855 | 1259 | 1501 | 1664 |
+| Donnan–Manning + co-ion mobility | 905 | 1376 | 1661 | 1847 |
+
+**What each change costs.**
+
+- **$K_w(T)$** costs nothing: same size, same robustness and same iterations.
+- **Co-ion mobility** adds 40 variables (the co-ion ratio $r$ at each membrane face). It shrinks the jump-test basin from 28 to 23 points.
+- **Donnan–Manning**, with or without co-ion mobility, costs the most:
+  - It adds 112 variables and equations: $\ln r$ per face and $\ln\gamma$ per ion and channel.
+  - The Pitzer model must be a variable with a constraint. Written as an Expression it is 73 M nodes, compared with the baseline's 3.4 M, and the model takes 104 s to build instead of 5 s.
+  - `initialize()` needs new machinery, because the direct solve fails from the pure-water batch start. It now solves with ideal Donnan and ideal activities, steps a continuation parameter λ from ideal Donnan to Donnan–Manning (halving the step on failure), and then switches on Pitzer. That is two extra solves, so initialization takes 2.2× as long (4.4 s vs 2.0 s).
+  - The jump basin falls from 28 to 21 points.
+  - Donnan–Manning alone fails 3 stress points: dilute acid (6–60 mM) with 0.2–0.3 M NaCl at 650–960 A m⁻². The combined option fails none.
+- **Batch run:** neither option adds iterations or re-initializations. The only two re-initializations, at 1–2 min, also occur in the baseline.
+
+**What each change gains.**
+
+- **$K_w(T)$ makes the fit worse.** $R_{tr}\propto K_w^{-1/2}$ falls by about 30 % over the 24→35 °C batch, so $V_{stack}$ declines too fast: 9.36→7.61 V, against 9.64→8.26 V for the baseline. Rescaling $2l$ to restore the 25 °C resistance does not recover the fit. In this model the transition-region resistance is calibrated at fixed $K_w$, and the extra temperature dependence is not supported by the data. It may be compensated elsewhere, for example by the Arrhenius factor on the transition region. **Not adopted**; the flag stays off.
+- **Either non-ideal option alone under-predicts H⁺ leakage** and is not usable alone: acid is 27 % or 25 % high.
+- **Donnan–Manning + co-ion mobility removes the fitted $\xi_{\mathrm{H^+}}$ = 8**, replacing it with a literature $\xi_M$ = 2, and comes within a factor of two of the fitted model's accuracy:
+  - Acid MARD is 13 % (fitted: 7.4 %) and base MARD 4.8 % (2.7 %).
+  - $V_{stack}$ improves (0.34 vs 0.40 V MAD), and $V_{app}$ is about as good (0.083 vs 0.063 V).
+  - It gets the late-time acid gain closer: 186 mol m⁻³ in the last 45 min, against 163 for the baseline and 259 measured.
+  - It over-predicts early acid more: +200 mol m⁻³ at 45 min, against +150 for the baseline.
+  - The salt-volume loss gets slightly worse: −1.03 vs −0.94 L, against −0.52 L measured.
+
+**Other observation (step 5 input).** Strathmann (1997) Eqs 12 and 18, with $X$ = 1 M and $\varepsilon_r$ = 78.5, give a transition-region thickness $2l \approx$ 4.8 nm, close to the adopted 4.5 nm. That fitted value could therefore be replaced by a prediction.
+
+**Recommendation.**
+1. Keep $K_w(T)$ off.
+2. Adopt Donnan–Manning and co-ion mobility together, never separately, if a mechanistic leakage is preferred to the fitted $\xi_{\mathrm{H^+}}$. It costs about 12 % in model size, a more elaborate initialization and a smaller warm-start basin. It costs nothing in batch iterations and 10 % in wall time.
+3. The remaining acid error could be reduced by fitting $\xi_M$ (one parameter, physically bounded at about 1–3), or by step 4 (deswelling). Either should be judged the same way.
