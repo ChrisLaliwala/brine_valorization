@@ -129,7 +129,7 @@ $$
 
 *Source:* $A_\phi$: one third of the Debye–Hückel limiting slope (Harvie 1984, p 749, which gives 0.39 at 25 °C; this code gives 0.392), written out by us with constant $\rho$. $\varepsilon_w(t)$: Malmberg & Maryott 1956, Eq 5.
 
-Temperature dependence of each Pitzer parameter ($T_r = 298.15$ K):
+Temperature dependence of the Pitzer parameters. $P$ stands for any one of $\beta^{(0)}$, $\beta^{(1)}$ or $C^\phi$ of a cation–anion pair. Each has its own constants $A_0 \dots A_5$, and $P(T)$ is that parameter's value at the solution temperature $T$. At $T = T_r = 298.15$ K every bracket vanishes, so $A_0$ is the 25 °C value:
 
 $$
 P(T) = A_0 + A_1\Big(\frac1T - \frac1{T_r}\Big) + A_2\ln\frac T{T_r} + A_3(T-T_r) + A_4(T^2-T_r^2) + A_5\Big(\frac1{T^2} - \frac1{T_r^2}\Big) \tag{11}
