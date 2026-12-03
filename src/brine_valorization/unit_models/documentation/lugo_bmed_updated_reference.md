@@ -119,7 +119,7 @@ $$
 
 *Source:* Harvie 1984, Eqs A.4a (with $b = 1.2$), A.4b, A.5b–A.5c ($\alpha = 2$, $\beta^{(2)} = 0$) and A.5d–A.5e (the functions $g$ and $g'$). Evaluating $g$ and $g'$ at $I + 10^{-3}$ mol kg⁻¹ instead of $I$ is ours, to keep them finite and well conditioned as $I \to 0$.
 
-with $b = 1.2$ kg^½ mol^−½, $g(x) = 2[1-(1+x)e^{-x}]/x^2$ and $g'(x) = -2[1-(1+x+x^2/2)e^{-x}]/x^2$. In the code, $g$ and $g'$ are evaluated at $I + 10^{-3}$ mol kg⁻¹ to keep the Jacobian finite in pure water. Debye–Hückel slope, with the water permittivity $\varepsilon_w(t)$ and $\rho = 997$ kg m⁻³:
+with $b = 1.2$ kg^½ mol^−½, $g(x) = 2[1-(1+x)e^{-x}]/x^2$ and $g'(x) = -2[1-(1+x+x^2/2)e^{-x}]/x^2$. Debye–Hückel slope, with the water permittivity $\varepsilon_w(t)$ and $\rho = 997$ kg m⁻³:
 
 $$
 A_\phi = \tfrac13\sqrt{2\pi N_A\rho}\;\Big(\frac{e^2}{4\pi\varepsilon_0\varepsilon_w k_B T}\Big)^{3/2}, \qquad \varepsilon_w = 87.740 - 0.40008\,t + 9.398\times10^{-4}t^2 - 1.410\times10^{-6}t^3 \tag{10}
