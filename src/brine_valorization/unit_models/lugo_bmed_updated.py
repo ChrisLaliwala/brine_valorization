@@ -788,6 +788,13 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 doc="ln r, r = membrane co-ion concentration / fixed charge X",
             )
 
+            self.donnan_manning_homotopy = Param(
+                initialize=1.0,
+                mutable=True,
+                doc="Continuation parameter: 0 = ideal Donnan, 1 = Donnan-Manning "
+                "(used by initialize)",
+            )
+
             @self.Expression(time, xdom, self.face_set, doc="Co-ion ratio r")
             def donnan_coion_ratio(b, t, x, m, ch):
                 return exp(b.donnan_log_coion_ratio[t, x, m, ch])
@@ -940,10 +947,12 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 r = b.donnan_coion_ratio[t, x, m, ch]
                 act_ct, act_co = _activity_sums(t, x, m, ch)
                 X = b.fixed_charge[m]
-                # log form: well scaled for any r
-                return lr + log(1 / xi + r) - 1 / (1 + 2 * xi * r) == log(
-                    act_ct * act_co / X**2
-                )
+                lam = b.donnan_manning_homotopy
+                # log form: well scaled for any r. lam = 0 gives the ideal
+                # Donnan r (1 + r) = C_ct C_co / X^2 (initialization only).
+                return lr + log(1 - lam + lam / xi + r) - lam / (
+                    1 + 2 * xi * r
+                ) == log(act_ct * act_co / X**2)
 
         elif has_mcd:
 
@@ -1764,6 +1773,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         if nid:
             self.eq_ln_gamma_solution.deactivate()
             self.ln_gamma_solution.fix(0)
+            self.donnan_manning_homotopy.set_value(0)
 
         # Donnan co-ion ratios: solve the scalar face equilibria directly
         if hasattr(self, "donnan_log_coion_ratio"):
@@ -1781,17 +1791,9 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 cations = sum(cc[j] * g[j] for j in _CATIONS)
                 anions = sum(cc[j] * g[j] for j in _ANIONS)
                 rhs = cations * anions / X**2
-                if nid:
-                    xi = value(self.manning_parameter[m])
-                    lo, hi = -80.0, 3.0
-                    for _ in range(100):
-                        lr = 0.5 * (lo + hi)
-                        r = math.exp(lr)
-                        f = lr + math.log(1 / xi + r) - 1 / (1 + 2 * xi * r)
-                        lo, hi = (lr, hi) if f < math.log(rhs) else (lo, lr)
-                    v.set_value(lr)
-                else:
-                    v.set_value(math.log(max(2 * rhs / (1 + math.sqrt(1 + 4 * rhs)), 1e-35)))
+                # ideal Donnan r (1 + r) = rhs (the Donnan-Manning form is
+                # reached by continuation below)
+                v.set_value(math.log(max(2 * rhs / (1 + math.sqrt(1 + 4 * rhs)), 1e-35)))
 
         # Internal field from the ohmic estimate psi = i l F / (RT kappa_mean)
         F = value(Constants.faraday_constant)
@@ -1826,17 +1828,15 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             init_log.info_high(
                 f"Stage 1 (no recombination): {idaeslog.condition(res)}"
             )
-            if nid:
-                self._release_activity_homotopy(opt, solve_log, init_log)
             self.eq_recombination.activate()
             for v in free:
                 v.unfix()
 
-        if nid and self.ln_gamma_solution[next(iter(self.ln_gamma_solution))].fixed:
-            self._release_activity_homotopy(opt, solve_log, init_log)
         with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
             res = opt.solve(self, tee=slc.tee)
         init_log.info_high(f"Unit solve: {idaeslog.condition(res)}")
+        if nid:
+            res = self._nonideal_donnan_continuation(opt, solve_log, init_log)
 
         for ch in _CHANNELS:
             getattr(self, ch).release_state(flags[ch], outlvl)
@@ -1847,19 +1847,49 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
         init_log.info(f"Initialization complete: {idaeslog.condition(res)}")
 
-    def _release_activity_homotopy(self, opt, solve_log, init_log):
-        """Solve with ideal solution activities, then switch on the Pitzer
-        coefficients and re-solve (initialization of the non-ideal Donnan
-        option)."""
+    def _nonideal_donnan_continuation(self, opt, solve_log, init_log):
+        """From the ideal-Donnan solution, step the Donnan-Manning
+        continuation parameter to 1 (halving the step after a failed solve),
+        then switch on the Pitzer solution activity coefficients."""
         from pyomo.util.calc_var_value import calculate_variable_from_constraint
+        from pyomo.environ import Var as _Var
 
-        with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
-            res = opt.solve(self, tee=slc.tee)
-        init_log.info_high(f"Ideal-activity solve: {idaeslog.condition(res)}")
+        def attempt():
+            saved = [(v, v.value) for v in
+                     self.component_data_objects(_Var, descend_into=True)]
+            with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
+                res = opt.solve(self, tee=slc.tee, load_solutions=False)
+            if check_optimal_termination(res):
+                self.solutions.load_from(res)
+                return res
+            for v, val in saved:
+                v.set_value(val, skip_validation=True)
+            return None
+
+        lam, step = 0.0, 1.0
+        while lam < 1:
+            trial = min(1.0, lam + step)
+            self.donnan_manning_homotopy.set_value(trial)
+            res = attempt()
+            if res is None:
+                step /= 2
+                self.donnan_manning_homotopy.set_value(lam)
+                if step < 1 / 64:
+                    raise InitializationError(
+                        f"{self.name}: Donnan-Manning continuation stalled at "
+                        f"lambda = {lam}"
+                    )
+            else:
+                lam = trial
+                init_log.info_high(f"Donnan-Manning continuation: lambda = {lam}")
         self.ln_gamma_solution.unfix()
         self.eq_ln_gamma_solution.activate()
         for idx, v in self.ln_gamma_solution.items():
             calculate_variable_from_constraint(v, self.eq_ln_gamma_solution[idx])
+        with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
+            res = opt.solve(self, tee=slc.tee)
+        init_log.info_high(f"Pitzer activities on: {idaeslog.condition(res)}")
+        return res
 
     # ------------------------------------------------------------------
     def _get_stream_table_contents(self, time_point=0):
