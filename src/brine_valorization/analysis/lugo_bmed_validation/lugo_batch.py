@@ -236,15 +236,16 @@ def heat_capacity_total(tanks, temperature):
     return total
 
 
-def record(u, tanks, t_s, temperature=TEMPERATURE):
+def record(u, tanks, t_s, temperature=TEMPERATURE, holdup=0.0):
     x1 = u.salt.length_domain.last()
     xs = list(u.salt.length_domain)
     row = {"t_min": t_s / 60, "T_C": temperature - 273.15}
     for ch in CHANNELS:
-        row[f"V_{ch}_L"] = tanks[ch].volume * 1e3
+        row[f"V_{ch}_L"] = (tanks[ch].volume - holdup) * 1e3  # tank only
         for j in IONS:
             row[f"{ch}_{j}"] = tanks[ch].conc(j)
         row[f"{ch}_netcharge"] = sum(CHARGE[j] * tanks[ch].conc(j) for j in IONS)
+    row["i_A_m2"] = value(u.current_density[0])
     row["Q_joule_W"] = joule_heat(u)
     row["V_applied"] = value(u.voltage_applied[0])
     row["V_cell"] = value(u.voltage_cell[0])
@@ -267,15 +268,88 @@ def record(u, tanks, t_s, temperature=TEMPERATURE):
     return row
 
 
+def _solve(m, solver):
+    """Warm-started solve; returns True on an optimal solution (loaded)."""
+    res = solver.solve(m, load_solutions=False)
+    if check_optimal_termination(res):
+        m.solutions.load_from(res)
+        return True
+    return False
+
+
+def limit_voltage(m, solver, v_max, i_prev, tol=0.02):
+    """Supply voltage limit: with the stack solved at the set current, if
+    V_applied > v_max, find the current density (A/m2) at which
+    V_applied = v_max by bisection on ln(i). The model stays in
+    constant-current form; only current_density is changed. Returns the
+    current density used."""
+    u = m.fs.stack
+    i_set = value(u.current_density[0])
+    if value(u.voltage_applied[0]) <= v_max:
+        return i_set
+    saved = [(v, v.value) for v in m.component_data_objects(ctx_var(), descend_into=True)]
+
+    def v_at(i):
+        u.current_density[0].fix(i)
+        if not _solve(m, solver):
+            try:  # far from the warm start: re-initialize at this current
+                u.initialize(outlvl=idaeslog.CRITICAL)
+                ok = _solve(m, solver)
+            except Exception:
+                ok = False
+            if not ok:
+                for var, val in saved:
+                    var.set_value(val, skip_validation=True)
+                return None
+        return value(u.voltage_applied[0])
+
+    hi = i_set
+    lo = min(max(i_prev, 1e-6), i_set) * 0.5
+    v_lo = v_at(lo)
+    while v_lo is None or v_lo > v_max:
+        lo *= 0.1
+        if lo < 1e-9:
+            raise RuntimeError("no current density meets the supply voltage limit")
+        v_lo = v_at(lo)
+    for _ in range(60):
+        mid = math.sqrt(lo * hi)
+        v = v_at(mid)
+        if v is None or v > v_max:
+            hi = mid
+        else:
+            lo, v_lo = mid, v
+            if v_max - v < tol:
+                break
+    if abs(value(u.current_density[0]) - lo) > 0:
+        v_at(lo)
+    return lo
+
+
+def r_limited(rows):
+    """True while the last step ran below the set current (start-up)."""
+    return rows[-1]["i_A_m2"] < CURRENT_DENSITY - 1e-6
+
+
+def ctx_var():
+    from pyomo.environ import Var
+    return Var
+
+
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
         heat_fraction=HEAT_FRACTION, iem_permittivity=None, model="replica",
-        **config):
+        v_max=None, holdup=0.0, **config):
     """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
     the tanks and stack share one temperature, heated by that fraction of the
     stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
-    keeps the batch isothermal at TEMPERATURE."""
+    keeps the batch isothermal at TEMPERATURE. ``v_max`` (V) applies a
+    supply voltage limit: while the stack needs more than v_max at
+    CURRENT_DENSITY, it runs at the current that gives v_max (the 30 V-30 A
+    supply of Lugo Section 2.1). None keeps constant current throughout.
+    ``holdup`` (m3) is the liquid in each loop outside the tank (stack
+    channels, tubing, pumps, probe cells), initially of the tank composition
+    and well mixed with it; reported volumes are tank volumes."""
     m = build_model(leak, finite_elements, basis, hydration,
                     transition_thickness, iem_permittivity, model, **config)
     u = m.fs.stack
@@ -283,13 +357,14 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
     v0 = dict(VOLUME0)
     if salt_volume is not None:
         v0["salt"] = salt_volume
-    tanks = {ch: Tank(v0[ch], CONC0[ch]) for ch in CHANNELS}
+    tanks = {ch: Tank(v0[ch] + holdup, CONC0[ch]) for ch in CHANNELS}
     x0, x1 = u.salt.length_domain.first(), u.salt.length_domain.last()
     rows = []
     dt = dt_min * 60
     nsteps = int(round(t_end_min / dt_min))
     tic = wallclock.time()
     temp = TEMPERATURE
+    i_now = CURRENT_DENSITY
     for k in range(nsteps + 1):
         t_s = k * dt
         set_inlets(u, tanks, warm_start=k > 0,
@@ -309,18 +384,21 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
                 res = solver.solve(m)
         if not check_optimal_termination(res):
             raise RuntimeError(f"Stack solve failed at t = {t_s/60:.1f} min")
-        rows.append(record(u, tanks, t_s, temp))
-        if verbose and (k % 15 == 0):
+        if v_max is not None:
+            i_now = limit_voltage(m, solver, v_max, i_now)
+        rows.append(record(u, tanks, t_s, temp, holdup))
+        if verbose and (k % 15 == 0 or r_limited(rows)):
             r = rows[-1]
             print(
                 f"t={r['t_min']:6.1f} min  H+acid={r['acid_H_+']:8.1f}  "
                 f"OH-base={r['base_OH_-']:8.1f}  V={r['V_applied']:10.2f}  "
-                f"T={r['T_C']:5.1f} C  "
+                f"T={r["T_C"]:5.1f} C  i={r["i_A_m2"]:7.2f}  "
                 f"[{wallclock.time()-tic:.0f} s]",
                 flush=True,
             )
         if k == nsteps:
             break
+        u.current_density[0].fix(CURRENT_DENSITY)
         # Forward-Euler heat balance on the well-mixed liquid inventory
         if heat_fraction is not None:
             temp += heat_fraction * joule_heat(u) * dt / heat_capacity_total(tanks, temp)
@@ -373,6 +451,11 @@ if __name__ == "__main__":
                    "(default: model value)")
     p.add_argument("--model", default="replica", choices=["replica", "updated"],
                    help="LugoBMED (replica) or LugoBMEDUpdated")
+    p.add_argument("--v-max", type=float, default=None,
+                   help="supply voltage limit, V (Lugo: 30 V supply); "
+                   "default: constant current throughout")
+    p.add_argument("--holdup", type=float, default=0.0,
+                   help="loop hold-up outside each tank, L (default 0)")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     replica_switches = {} if a.model == "updated" else dict(
@@ -384,4 +467,5 @@ if __name__ == "__main__":
         transition_thickness=None if a.transition is None else a.transition * 1e-9,
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
         heat_fraction=None if a.isothermal else a.heat_fraction,
-        iem_permittivity=a.eps_iem, model=a.model, **replica_switches)
+        iem_permittivity=a.eps_iem, model=a.model, v_max=a.v_max, holdup=a.holdup * 1e-3,
+        **replica_switches)

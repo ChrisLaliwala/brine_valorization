@@ -2,7 +2,7 @@
 
 `LugoBMEDUpdated` (`unit_models/lugo_bmed_updated.py`) is the physically consistent version of the Lugo et al. (2026) replica, `LugoBMED`. It changes only the parts of the formulation that create or destroy charge or ions. Everything else stays as in the replica: properties, BPM, DBL, temperature dependence, parameter values and calibrations. Tests are in `tests/test_lugo_bmed_updated.py`.
 
-Related documents: `lugo_bmed_equations.md` (equations and decisions), `lugo_bmed_documentation.md` (replica code map and the electroneutrality analysis, Section 9), `lugo_bmed_validation.md` (replica validation).
+The equations of the replica are written out in `lugo_bmed_documentation.md` (Section 5, Eqs 5.1–5.59; Section 9 has the electroneutrality analysis); equation numbers below refer to it. `lugo_bmed_validation.md` has the replica validation.
 
 ---
 
@@ -10,12 +10,12 @@ Related documents: `lugo_bmed_equations.md` (equations and decisions), `lugo_bme
 
 | | Replica (`LugoBMED`) | Updated (`LugoBMEDUpdated`) |
 |---|---|---|
-| IEM ion flux | Diffusion + $t_j i/(z_jF)$, uncoupled (P-L7), migration seen per channel face (D19) | Nernst–Planck with a constant internal field (Goldman), one field per membrane |
+| IEM ion flux | Diffusion + $t_j i/(z_jF)$, uncoupled (Eqs 5.16–5.18), migration seen per channel face (`channel_face`) | Nernst–Planck with a constant internal field (Goldman), one field per membrane |
 | Current through an IEM | Migration carries $i$; diffusion adds an unbalanced current | $F\sum_j z_j J_j = i$ is a constraint |
 | Ion conservation across an IEM | No (`channel_face`) | Yes: one flux per ion per membrane |
 | Channel electroneutrality | Drifts (tanks reach +759 / −442 mol m⁻³ net charge) | Kept: $\le 10^{-11}$ mol m⁻³ over the batch |
-| Donnan | L3 with the counter-ion sum, split by bulk share (D3) | Ideal 1:1 Donnan from $C_{ct}C_{co}$, exact for the four monovalent ions |
-| IEM voltage | $R_m i$ (Ledingham Eq 23) + $(2\alpha-1)(RT/F)\ln(C_2/C_1)$ | Donnan potentials + internal drop $(RT/F)\psi$ |
+| Donnan | Lugo Eq 3 on the counter-ion sum, split by bulk share (Eqs 5.11–5.12) | Ideal 1:1 Donnan from $C_{ct}C_{co}$, exact for the four monovalent ions |
+| IEM voltage | $R_m i$ (Eq 5.40) + $(2\alpha-1)(RT/F)\ln(C_2/C_1)$ (Eq 5.53) | Donnan potentials + internal drop $(RT/F)\psi$ |
 | Permselectivity $\alpha$ | Input | Not used: selectivity follows from Donnan and the fluxes |
 | BPM salt leakage | Option `culcasi`: different Na⁺/Cl⁻ per layer | One flux per ion (`selectivity` or `fixed` split) |
 | Replica switches | `transport_number_basis`, `iem_transport_ions`, `bpm_limiting_current`, `culcasi` | Removed |
@@ -69,17 +69,17 @@ $$
 V_{IEM} = \underbrace{\frac{RT}{F}\left(s\ln\lambda_{an} - s\ln\lambda_{ca}\right)}_{\texttt{potential\_donnan}} + \underbrace{\frac{RT}{F}\,\psi}_{\texttt{voltage\_iem\_internal}}, \qquad s = +1\ (\mathrm{CEM}),\ -1\ (\mathrm{AEM})
 $$
 
-The terms are grouped like Lugo's L11, so that the outputs compare directly:
+The terms are grouped like Lugo's Eq 11 (Eq 5.55), so that the outputs compare directly:
 
 - $V_m = N_{Tr}\big(\sum_{IEM} V_{Donnan} + E_{BPM}\big)$ (`voltage_membrane`)
-- $V_{cell} = R_{cell}\,i + N_{Tr}\sum_{IEM}(RT/F)\psi + V_t$ (`voltage_cell`). Here $R_{cell}$ is L9 without $R_{AEM}$ and $R_{CEM}$ (BPM, solutions, DBLs, end membranes, ERS).
+- $V_{cell} = R_{cell}\,i + N_{Tr}\sum_{IEM}(RT/F)\psi + V_t$ (`voltage_cell`). Here $R_{cell}$ is Eq 5.52 without $R_{AEM}$ and $R_{CEM}$ (BPM, solutions, DBLs, end membranes, ERS).
 - $V_{applied} = V_{cell} + V_m + V_{el}$
 
 `resistance_membrane[t,x,m]` $= (RT/F)\psi/i$ is reported as the effective IEM resistance. It includes the internal diffusion potential.
 
 ### 2.4 Unchanged
 
-Mackie–Meares diffusivities with $\xi_{\mathrm{H^+}}$ on H⁺ in the AEM, solution properties, the BPM model (Strathmann limiting current, Ledingham resistance plus transition layer, $E_{BPM}$ from ΔpH, water splitting $(1-t_{salt})i/F$), recombination, DBL resistances, temperature dependence, and the parameter values, including $\varepsilon_r = 45$ (AEM/CEM) and $2l = 6.7$ nm. $V_t = 0.3$ V is still an unexplained additive term carried over from Lugo (D10), kept so that the results stay comparable.
+Membrane structure and Mackie–Meares diffusivities with $\xi_{\mathrm{H^+}}$ on H⁺ in the AEM (Eqs 5.1–5.7), solution properties (Eqs 5.8–5.10), temperature factors (Eqs 5.3–5.5), osmotic permeability and water fluxes (Eqs 5.19–5.20, with the single-valued ion flux), the BPM model (Strathmann limiting current, salt leakage and water splitting, Eqs 5.21–5.29, without the `culcasi` split), channel balances and recombination (Eqs 5.30–5.36), the BPM, solution, end-membrane, ERS and DBL resistances (Eqs 5.41–5.50; the DBL uses the counter-ion current share of the Goldman flux as $t^{mem}_{ct}$), $E_{BPM}$ (Eq 5.54), and the parameter values, including $\varepsilon_r = 45$ (AEM/CEM) and $2l = 6.7$ nm. $V_t = 0.3$ V is still an unexplained additive term carried over from Lugo, kept so that the results stay comparable.
 
 ### 2.5 Degrees of freedom and initialization
 
@@ -128,13 +128,59 @@ The batch harness is unchanged (`lugo_batch.py --model updated`): heat fraction 
 
 1. **The base OH⁻ loss now follows from the physics.** The replica could not lose OH⁻ early (base CE 0.84 at 45 min). In the updated model, at 45 min and $\xi = 15$, 0.63 of the AEM current is carried by H⁺ leaking from the acid into the salt channel. That H⁺ then crosses the CEM into the base (0.30 of the CEM current) and neutralizes OH⁻. Base CE drops to 0.61 (experiment ≈ 0.6). So the acid and base losses have one cause, proton leakage through the AEM, and the base is *not* insensitive to it, contrary to what Lugo reports for its model. In the replica, `channel_face` hid this path: H⁺ that entered the salt never reached the base.
 2. **Volumes improve.** The acid volume change is +0.17 L (experiment −0.02, Lugo +0.75), and the salt change is −0.72 L (replica −1.22). HCl leaking back with its hydration water offsets the electro-osmotic gain of the acid.
-3. **Remaining concentration error is early.** At 45 min the acid is 30 % and the base 29 % above the experiment. From 90 min on the acid is within 6 % up to 135 min and 13 % low at 180 min. The base is 10 % high at 90 min and within 2 % after that. Lugo's acid shows the same early excess (+43 %). The experimental curves rise more slowly in the first 45 min than any of the models. The cause is not identified. Candidates are start-up conditions (stack and tubing hold-up, current ramp) and an early loss that doesn't scale with the product concentration.
-4. **The voltage is now about 1 V low late in the run.** The effective IEM resistances fall faster than in the replica (R_AEM 2.5 → 0.45 × 10⁻⁴ Ω m²), because leaking H⁺ makes the AEM more conductive. The heat fraction $f$ and $\varepsilon_r$ were calibrated on the replica and were deliberately not re-tuned. Both raise the late-time voltage: a lower $f$ gives a cooler liquid, and a lower $\varepsilon_r$ gives higher IEM resistances. The experimental $V_{cell}$ (flat at 8.7 V) remains unexplained by all three models.
+3. **Remaining concentration error is early.** At 45 min the acid is 30 % and the base 29 % above the experiment. From 90 min on the acid is within 6 % up to 135 min and 13 % low at 180 min. The base is 10 % high at 90 min and within 2 % after that. Lugo's acid shows the same early excess (+43 %). The experimental curves rise more slowly in the first 45 min than any of the models. Section 3.2 traces most of it to the liquid hold-up of the circulation loops.
+4. **The voltage is now about 1 V low late in the run.** The effective IEM resistances fall faster than in the replica (R_AEM 2.5 → 0.45 × 10⁻⁴ Ω m²), because leaking H⁺ makes the AEM more conductive. The heat fraction $f$ and $\varepsilon_r$ were calibrated on the replica and were deliberately not re-tuned. Both raise the late-time voltage: a lower $f$ gives a cooler liquid, and a lower $\varepsilon_r$ gives higher IEM resistances. Section 3.2 re-tunes them. The experimental $V_{cell}$ (flat at 8.7 V) remains unexplained by all three models.
 
-### 3.2 Remaining simplifications
+### 3.2 Recalibration against the experimental voltage, and the early-time gap
+
+The first pass above kept the replica's heat fraction ($f = 0.25$) and $\varepsilon_r$, and left the voltage about 1 V low and the 45 min concentrations about 30 % high. Three harness options were added to test the candidate causes (`lugo_batch.py`, documented in `lugo_bmed_documentation.md` Section 8): `--v-max` (supply voltage limit), `--holdup` (loop hold-up) and the IEM permittivity `--eps-iem`. The runs below are scored against the experiment: MARD of the tank concentrations at 45–180 min, and the mean absolute deviation (MAD) of $V_{applied}$ and $V_{cell}$ from the four Fig 3a points (16.4, 15.8, 15.3, 14.9 V and 8.8, 8.7, 8.6, 8.7 V).
+
+**Permittivity and heat fraction** (coarse grid, no hold-up). A lower $\varepsilon_r$ raises the IEM resistances, but it also lowers $D^m_{\mathrm{H^+}}$ (Eq 5.6–5.7), so $\xi$ was raised with it to keep $D^m_{\mathrm{H^+}}$ in the AEM, and so the acid leakage, about the same. The net effect is a steeper voltage decline:
+
+| $\varepsilon_r$, $\xi$, $f$ | Acid / base MARD | $V_{applied}$ MAD | $V_{applied}$ 15 → 180 min | $V_{cell}$ MAD | $T_{180}$ (°C) |
+|---|---|---|---|---|---|
+| 45, 15, 0.25 (first pass, fine grid) | 12 % / 11 % | 1.00 V | 17.2 → 13.8 | | 39.7 |
+| 45, 15, 0.10 | 10 % / 10 % | 0.25 V | 17.7 → 14.7 | 1.45 V | 31.4 |
+| 45, 15, 0.05 | 10 % / 10 % | 0.13 V | 17.8 → 15.1 | 1.04 V | 27.8 |
+| 40, 19.2, 0.10 | 12 % / 8 % | 0.41 V | 19.0 → 15.1 | 1.07 V | 32.1 |
+| 40, 19.2, 0.25 | 14 % / 7 % | 0.62 V | 18.5 → 14.0 | 1.90 V | 41.9 |
+| 35, 27.6, 0.15 | 16 % / 6 % | 1.10 V | 21.5 → 15.4 | 1.10 V | 37.4 |
+
+$\varepsilon_r = 45$ stays. The voltage mostly constrains $f$: the experiment needs the liquid to warm only to about 28–31 °C, i.e. $f \approx 0.05$–0.10, not the 39 °C inferred from Lugo's ERS-resistance trend. $f = 0.10$ is adopted (it also matches the late-time slope best once the hold-up is included).
+
+**Early-time gap.** Two start-up effects were tested:
+
+- *Supply voltage limit.* At $t = 0$ the acid and base hold only $10^{-4}$ mol m⁻³, and 600 A m⁻² would need $V \sim 10^5$ V. With the 30 V limit the current is 0.15, 66 and 523 A m⁻² in the first three 1 min steps, and 600 A m⁻² from 3 min on. This is realistic but removes only about 2 min of production; the effect on the 45 min concentrations is about 1 %.
+- *Loop hold-up.* Liquid in the stack channels, tubing, pumps and probe cells is part of each circuit but not of the tank. If the samples are taken from the tank, the hold-up dilutes the measured concentration by $V_0/(V_0 + V_h)$. The experimental average current efficiencies over 0–45 min, $CE = F\,\Delta C\, V_0 / (N_{Tr}\, i\, A\, t)$ from Table A1, are 0.41 (acid) and 0.54 (base); the updated model ($\xi = 15$, no hold-up) gives 0.53 and 0.69. Both ratios are 0.77, i.e. the same dilution of both 1 L product tanks, which a hold-up of $V_h \approx 0.3$ L gives ($1/1.3 = 0.77$). A loss mechanism would not normally act equally on both. The spacer void volume alone is $N_{Tr}\,\delta\,\epsilon_{sp}\,A = 0.07$ L per circuit over the active area and about 0.2 L over the full 580 cm² membrane, before the manifolds and tubing, so 0.3 L is plausible. The hold-up volume of the bench system is reported in the setup paper (Lugo et al. 2025, *Desalination* 615, 119290), which is not in the Zotero library; it should be checked there.
+
+With a hold-up, the same tank concentrations need less leakage, so $\xi$ was refitted (fine grid, $\varepsilon_r = 45$, $f = 0.10$, 30 V limit):
+
+| $\xi$, $V_h$ | Acid / base MARD | $V_{applied}$ MAD | $V_{cell}$ MAD | Acid 45 / 90 / 135 / 180 | Base 45 / 90 / 135 / 180 | ΔV salt / acid / base (L) | $T_{180}$ (°C) |
+|---|---|---|---|---|---|---|---|
+| Experiment | | | | 706 / 1242 / 1514 / 1772 | 933 / 1529 / 1860 / 1949 | −0.52 / −0.02 / +0.60 | |
+| 15, 0 | 11 % / 11 % | 0.23 V | 1.43 V | 898 / 1245 / 1448 / 1585 | 1171 / 1684 / 1921 / 2026 | −0.72 / +0.17 / +0.54 | 31.2 |
+| 10, 0.3 L | 8 % / 3 % | 0.13 V | 1.10 V | 827 / 1210 / 1444 / 1608 | 991 / 1518 / 1797 / 1949 | −0.89 / +0.30 / +0.59 | 30.1 |
+| 10, 0.4 L | 9 % / 3 % | 0.20 V | 1.05 V | | | −0.92 / +0.32 / +0.60 | 29.8 |
+| **8, 0.3 L** | **7 % / 3 %** | **0.20 V** | 1.08 V | 854 / 1263 / 1512 / 1687 | 1000 / 1541 / 1829 / 1985 | −0.94 / +0.34 / +0.61 | 30.2 |
+
+**Adopted calibration of the updated model:** $\varepsilon_r = 45$ (AEM/CEM), $\xi_{\mathrm{H^+}} = 8$, $f = 0.10$, $V_h = 0.3$ L, 30 V supply limit:
+
+```bash
+python lugo_batch.py --model updated --leak 8 --heat-fraction 0.10 --holdup 0.3 --v-max 30
+```
+
+$V_{applied}$ is then 17.9 V at 15 min and 16.8 / 15.9 / 15.4 / 15.0 V at 45 / 90 / 135 / 180 min (experiment 16.4 / 15.8 / 15.3 / 14.9). The figures `analysis/lugo_bmed_validation/results/updated_fig2_concentrations.png` and `updated_fig3_voltages_resistances.png` show this run against the replica and the first pass.
+
+**What is still open:**
+
+- The acid at 45 min is still 21 % above the experiment (base 7 %). From 90 min on the acid is within 5 % (−5 % at 180 min) and the base within 2 %.
+- $V_{cell}$ falls from 9.0 V at 45 min to 6.8 V at 180 min, while the experiment stays flat at 8.7 V. $V_{applied}$ matches only because $V_m$ rises from 3.8 to 4.2 V. The split between $V_{cell}$ and $V_m$ in Lugo's Fig 3a depends on how Lugo defines them, which the paper doesn't fully state, so this gap may be one of definition.
+- The volume changes get worse with the hold-up and the lower $\xi$ (salt −0.94 L against −0.52 L measured; acid +0.34 L against −0.02 L). Less HCl leaks back with its hydration water. The hydration numbers (Culcasi 2020, Na⁺ 6, Cl⁻ 8) were kept from the replica and are the natural next parameter for the volumes.
+
+### 3.3 Remaining simplifications
 
 - Concentration polarization enters only through the DBL resistance. The Donnan equilibria use bulk, not membrane-surface, concentrations.
-- Ideal solutions: activity coefficients = 1, osmotic coefficient φ = 1, and the McCleskey conductivity over-predicts concentrated NaCl (D6).
+- Ideal solutions: activity coefficients = 1, osmotic coefficient φ = 1, and the McCleskey conductivity over-predicts concentrated NaCl by about 30 %.
 - Constant field inside the membranes; one water uptake and fixed charge per membrane, independent of the external concentration.
 - $\xi_{\mathrm{H^+}}$ is still an empirical multiplier on the AEM H⁺ diffusivity. A mechanistic proton-leakage model (e.g. Grotthuss transport or concentration-dependent uptake of HCl) would replace it.
 - BPM salt leakage from the Strathmann limiting current, unchanged.
