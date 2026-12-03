@@ -776,7 +776,7 @@ $$
 \langle V_{applied}\rangle(i) = V_{max} \tag{8.1}
 $$
 
-*Code:* [`limit_voltage`](../../analysis/lugo_bmed_validation/lugo_batch.py#L280-L325) (lugo_batch.py L280–325)
+*Code:* [`limit_voltage`](../../analysis/lugo_bmed_validation/lugo_batch.py#L282-L327) (lugo_batch.py L282–327)
 
    (within 0.02 V) by bisection on $\ln i$. The stack stays a constant-current model; only $i$ changes. The next step starts again from $i_{set}$.
 4. Advance the tanks by forward Euler on the stack outlet − inlet flows, then re-equilibrate water in each tank:
@@ -785,7 +785,7 @@ $$
 n^{k+1}_{j,s} = \max\!\left(n^k_{j,s} + (\dot n^{out}_{j,s} - \dot n^{in}_{j,s})\,\Delta t,\ 0\right) \tag{8.2}
 $$
 
-*Code:* [`step`](../../analysis/lugo_bmed_validation/lugo_batch.py#L405-L412) (lugo_batch.py L405–412), [`equilibrate`](../../analysis/lugo_bmed_validation/lugo_batch.py#L87-L102) (lugo_batch.py L87–102)
+*Code:* [`step`](../../analysis/lugo_bmed_validation/lugo_batch.py#L414-L421) (lugo_batch.py L414–421), [`equilibrate`](../../analysis/lugo_bmed_validation/lugo_batch.py#L87-L102) (lugo_batch.py L87–102)
 
    followed by setting $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = K_w$ in the tank, with the H⁺ and OH⁻ lost converted to water.
 5. Advance the temperature with a lumped heat balance on the liquid inventory:
@@ -794,7 +794,7 @@ $$
 T^{k+1} = T^k + \frac{f\; I\,\min(\langle V_{cell}\rangle - V_t,\ 30\ \mathrm{V})\;\Delta t}{\sum_s m_s\, c_{p,s}} \tag{8.3}
 $$
 
-*Code:* [`step`](../../analysis/lugo_bmed_validation/lugo_batch.py#L402-L404) (lugo_batch.py L402–404), [`joule_heat`](../../analysis/lugo_bmed_validation/lugo_batch.py#L217-L226) (lugo_batch.py L217–226), [`heat_capacity_total`](../../analysis/lugo_bmed_validation/lugo_batch.py#L229-L236) (lugo_batch.py L229–236)
+*Code:* [`step`](../../analysis/lugo_bmed_validation/lugo_batch.py#L411-L413) (lugo_batch.py L411–413), [`joule_heat`](../../analysis/lugo_bmed_validation/lugo_batch.py#L217-L226) (lugo_batch.py L217–226), [`heat_capacity_total`](../../analysis/lugo_bmed_validation/lugo_batch.py#L229-L236) (lugo_batch.py L229–236)
 
    Here $I(V_{cell} - V_t) = I^2 R_{cell}$ is the ohmic heat of the stack main circuit (Peng et al. 2024, App. D), capped at the supply's 30 V because the nearly ion-free acid and base give $V \sim 10^5$ V on the first step. $c_{p,s}$ comes from Laliberté (2009) Eqs 9–12, and $m_s$ is the tank mass. $f$ is the fraction of the heat that stays in the liquid; heat loss from the tanks is a flowsheet matter, so $f$ lumps it.
 

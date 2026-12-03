@@ -13,7 +13,10 @@ voltages and BPM resistance at 15 / 180 min, a candidate purity
 trends; the Lugo T of ~39 C is inferred from its ERS trend, not reported),
 and the mean absolute deviation (V) of V_applied and V_cell from the Fig 3a
 experimental points at 45-180 min (dVaX, dVcX), and the acid and base MARD
-from the Table A1 experiment column (acidX, baseX). The "Experiment" row gives
+from the Table A1 experiment column (acidX, baseX). For the updated model,
+dVwX is the mean absolute deviation of the wire-to-wire voltage V_stack (the
+quantity the experiment's V_cell measures, Lugo et al. 2025 Section 3.3) from
+the measured V_cell, and Vw45 / Vw180 its values. The "Experiment" row gives
 the experimental 180-min values (SI Table A1, SI Fig C1, Fig 3a).
 """
 
@@ -62,6 +65,11 @@ def score(d):
         s[f"{k}_ratio"] = at(d, k, 180) / at(d, k, 15)
     for k in ["V_applied", "V_cell"]:
         s[f"{k}_exp_mad"] = sum(abs(at(d, k, t) - v) for t, v in zip(T_MIN, FIG3_EXP[k][0])) / len(T_MIN)
+    if "V_stack" in d:  # wire-to-wire voltage vs the measured V_cell
+        s["V_stack_exp_mad"] = sum(
+            abs(at(d, "V_stack", t) - v) for t, v in zip(T_MIN, FIG3_EXP["V_cell"][0])
+        ) / len(T_MIN)
+        s["V_stack_45"], s["V_stack_180"] = at(d, "V_stack", 45), at(d, "V_stack", 180)
     s["total"] = s["acid_mard"] + s["base_mard"]
     return s
 
@@ -70,7 +78,7 @@ def main(paths):
     hdr = (f"{'run':22s} {'acid':>6s} {'base':>6s} {'H180':>6s} {'OH180':>6s} "
            f"{'dVs':>6s} {'dVa':>6s} {'dVb':>6s} {'Va15':>5s} {'Va180':>5s} "
            f"{'Vc15':>5s} {'Vc180':>5s} {'RBPM':>8s} {'purA':>5s} {'purB':>5s} "
-           f"{'T180':>5s} {'rBPM':>5s} {'rERS':>5s} {'dVaX':>5s} {'dVcX':>5s} {'acidX':>6s} {'baseX':>6s}")
+           f"{'T180':>5s} {'rBPM':>5s} {'rERS':>5s} {'dVaX':>5s} {'dVcX':>5s} {'acidX':>6s} {'baseX':>6s} {'dVwX':>5s} {'Vw45':>5s} {'Vw180':>5s}")
     print(hdr)
     print(f"{'Lugo target':22s} {0:6.0%} {0:6.0%} {CONC['acid'][-1]:6.0f} "
           f"{CONC['base'][-1]:6.0f} {DVOL['salt'][-1]:6.2f} {DVOL['acid'][-1]:6.2f} "
@@ -97,7 +105,9 @@ def main(paths):
               f"{s['R_BPM_15']:8.2e} {s['pur_acid']:5.3f} {s['pur_base']:5.3f} "
               f"{s['T_180']:5.1f} {s['R_BPM_ratio']:5.2f} {s['R_CEM_ERS_ratio']:5.2f} "
               f"{s['V_applied_exp_mad']:5.2f} {s['V_cell_exp_mad']:5.2f} "
-              f"{s['acid_mard_exp']:6.0%} {s['base_mard_exp']:6.0%}")
+              f"{s['acid_mard_exp']:6.0%} {s['base_mard_exp']:6.0%}"
+              + (f" {s['V_stack_exp_mad']:5.2f} {s['V_stack_45']:5.1f} {s['V_stack_180']:5.1f}"
+                 if "V_stack_exp_mad" in s else ""))
     return out
 
 

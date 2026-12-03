@@ -91,15 +91,19 @@ def fig3(d, label, outdir, prefix=""):
     sel = lambda k: [d[k][i] for i in keep]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6))
     ax = axes[0]
-    for (k, name), color in zip(
-        [("V_applied", "V_applied"), ("V_cell", "V_cell (ohmic + V_t)"), ("V_m", "V_m")], SERIES
-    ):
+    # The measured V_cell is taken between the end CEMs (Lugo et al. 2025,
+    # Section 3.3); runs that record V_stack, the same quantity, plot it
+    # instead of Lugo's ohmic V_cell.
+    wires = "V_stack" in d
+    cell = ("V_stack", "V_stack (between end CEMs)") if wires else ("V_cell", "V_cell (ohmic + V_t)")
+    for (k, name), color in zip([("V_applied", "V_applied"), cell, ("V_m", "V_m")], SERIES):
         ax.plot(tt, sel(k), color=color, label=name)
     for (k, name), color in zip([("V_applied", "V_applied"), ("V_cell", "V_cell")], SERIES):
         val, err = FIG3_EXP[k]
         ax.errorbar(T_MIN, val, yerr=err, fmt="o", color=color, mfc="white", mew=1.5,
                     ms=7, capsize=3, lw=1, label=f"{name}, experiment (Fig 3a)")
-    ax.axhline(4.0, color=TEXT2, lw=1, ls=":", label="V_el = 4 V")
+    if not wires:
+        ax.axhline(4.0, color=TEXT2, lw=1, ls=":", label="V_el = 4 V")
     # Lugo Fig 3a, read off the figure (equations doc Section 10)
     ax.annotate("Lugo model (15→180 min): V_applied ≈ 17.5→14.6 V,\nV_cell ≈ 9.5→6.0 V, V_m ≈ 4–4.5 V",
                 xy=(0, -0.2), xycoords="axes fraction", va="top", fontsize=8, color=TEXT2)

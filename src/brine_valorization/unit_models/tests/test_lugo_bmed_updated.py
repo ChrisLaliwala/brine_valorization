@@ -106,6 +106,13 @@ def test_donnan_and_voltage(solved_mid):
     v_parts = value(u.voltage_cell_x[0, x1] + u.voltage_membrane_x[0, x1] + u.electrode_voltage)
     assert value(u.voltage_applied_x[0, x1]) == pytest.approx(v_parts, rel=1e-9)
     assert 10 < value(u.voltage_applied[0]) < 30
+    # wire-to-wire stack voltage + ERS drops + V_t + V_el = V_applied
+    i = value(u.current_density[0])
+    v_split = value(
+        u.voltage_stack_x[0, x1] + 2 * u.resistance_ers[0, x1] * i
+        + u.thermal_voltage + u.electrode_voltage
+    )
+    assert value(u.voltage_applied_x[0, x1]) == pytest.approx(v_split, rel=1e-9)
 
 
 @pytest.mark.core

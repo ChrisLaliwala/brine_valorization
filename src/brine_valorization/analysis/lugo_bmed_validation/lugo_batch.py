@@ -250,6 +250,8 @@ def record(u, tanks, t_s, temperature=TEMPERATURE, holdup=0.0):
     row["V_applied"] = value(u.voltage_applied[0])
     row["V_cell"] = value(u.voltage_cell[0])
     row["V_m"] = value(u.voltage_membrane[0])
+    if hasattr(u, "voltage_stack"):  # updated model: wire-to-wire voltage
+        row["V_stack"] = value(u.voltage_stack[0])
     row["R_cell"] = value(u.resistance_cell_avg[0])
     row["R_AEM"] = value(u.resistance_membrane_avg[0, "AEM"])
     row["R_CEM"] = value(u.resistance_membrane_avg[0, "CEM"])
@@ -339,7 +341,7 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
         heat_fraction=HEAT_FRACTION, iem_permittivity=None, model="replica",
-        v_max=None, holdup=0.0, **config):
+        v_max=None, holdup=0.0, overrides=None, **config):
     """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
     the tanks and stack share one temperature, heated by that fraction of the
     stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
@@ -349,10 +351,17 @@ def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
     supply of Lugo Section 2.1). None keeps constant current throughout.
     ``holdup`` (m3) is the liquid in each loop outside the tank (stack
     channels, tubing, pumps, probe cells), initially of the tank composition
-    and well mixed with it; reported volumes are tank volumes."""
+    and well mixed with it; reported volumes are tank volumes. ``overrides``
+    maps unit-model Var names to values to fix (e.g. electrode_voltage)."""
     m = build_model(leak, finite_elements, basis, hydration,
                     transition_thickness, iem_permittivity, model, **config)
     u = m.fs.stack
+    for name, val in (overrides or {}).items():
+        if "[" in name:  # indexed Var, e.g. relative_permittivity[CEM]
+            base, idx = name[:-1].split("[")
+            getattr(u, base)[idx].fix(val)
+        else:
+            getattr(u, name).fix(val)
     solver = get_solver()
     v0 = dict(VOLUME0)
     if salt_volume is not None:
@@ -456,6 +465,14 @@ if __name__ == "__main__":
                    "default: constant current throughout")
     p.add_argument("--holdup", type=float, default=0.0,
                    help="loop hold-up outside each tank, L (default 0)")
+    p.add_argument("--v-el", type=float, default=None,
+                   help="electrode voltage V_el, V (default: model value, 4 V)")
+    p.add_argument("--eps-aem", type=float, default=None,
+                   help="relative permittivity of the AEM only")
+    p.add_argument("--eps-cem", type=float, default=None,
+                   help="relative permittivity of the CEM only")
+    p.add_argument("--v-t", type=float, default=None,
+                   help="thermal voltage V_t, V (default: model value, 0.3 V)")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
     replica_switches = {} if a.model == "updated" else dict(
@@ -468,4 +485,9 @@ if __name__ == "__main__":
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
         heat_fraction=None if a.isothermal else a.heat_fraction,
         iem_permittivity=a.eps_iem, model=a.model, v_max=a.v_max, holdup=a.holdup * 1e-3,
+        overrides={k: v for k, v in [("electrode_voltage", a.v_el),
+                                     ("thermal_voltage", a.v_t),
+                                     ("relative_permittivity[AEM]", a.eps_aem),
+                                     ("relative_permittivity[CEM]", a.eps_cem)]
+                   if v is not None},
         **replica_switches)

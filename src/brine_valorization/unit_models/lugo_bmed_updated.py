@@ -511,7 +511,11 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             # AEM/CEM: 45, tuned to Lugo Fig 3b (R_AEM, R_CEM at 15 min);
             # BPM layers: 60 (Fan et al. 2022 fit 51-74; R_BPM is calibrated
             # through bpm_transition_thickness instead)
-            initialize={"AEM": 45, "CEM": 45, "AEL": 60, "CEL": 60},
+            # AEM/CEM: fitted to the manufacturer resistances in 0.1 N NaCl
+            # (Lugo et al. 2025 Table 1: 5.1 and 7.5 ohm cm2) with the
+            # Donnan and Mackie-Meares equations of this model; BPM layers:
+            # 60 (Fan et al. 2022 fit 51-74)
+            initialize={"AEM": 47, "CEM": 57, "AEL": 60, "CEL": 60},
             bounds=(1, 100),
             units=pyunits.dimensionless,
             doc="Membrane relative permittivity eps_r (D1)",
@@ -539,12 +543,18 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             doc="xi_H+: multiplier on D_H+ in the AEM (L-cal, D2)",
         )
         self.thermal_voltage = Var(
-            initialize=0.3,
+            # 0: Lugo's additive 0.3 V has no counterpart once the voltage is
+            # split as measured (stack between the end CEMs + electrodes);
+            # set 0.3 to compare with Lugo
+            initialize=0,
             units=pyunits.V,
             doc="V_t of Lugo Eq 11 (D10)",
         )
         self.electrode_voltage = Var(
-            initialize=4.0,
+            # 6.2 V: measured V_applied minus the modelled stack and ERS drops
+            # (Lugo et al. 2025/2026 bench, constant to 0.1 V over the run);
+            # Lugo assumes 4.0 V
+            initialize=6.2,
             units=pyunits.V,
             doc="V_el of Lugo Eq 11",
         )
@@ -560,8 +570,17 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             units=pyunits.dimensionless,
             doc="Na+ share of BPM salt leakage (used if bpm_salt_split=fixed)",
         )
+        self.ers_spacer_thickness = Var(
+            initialize=2 * 7.6e-4,
+            bounds=(1e-6, 1e-1),
+            units=pyunits.m,
+            doc="Electrode-rinse channel thickness: two stacked spacers "
+            "(Lugo et al. 2025, Section 3.3)",
+        )
         self.bpm_transition_thickness = Var(
-            initialize=6.7e-9,
+            # 4.5 nm: fitted to the measured voltage between the end CEMs
+            # (Lugo 2026 Fig 3a V_cell); Lugo-replica value 6.7 nm
+            initialize=4.5e-9,
             bounds=(0, 1e-6),
             units=pyunits.m,
             doc="Total thickness 2*l of the BPM transition layer; calibrated "
@@ -587,6 +606,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             self.electrode_voltage,
             self.ers_conductivity,
             self.bpm_na_fraction,
+            self.ers_spacer_thickness,
             self.bpm_transition_thickness,
         ):
             v.fix()
@@ -1254,16 +1274,19 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 + sum(b.resistance_dbl[t, x, m, ch] for (m, ch) in _FACES)
             )
 
+        @self.Expression(time, xdom, doc="Areal resistance of one electrode-rinse channel")
+        def resistance_ers(b, t, x):
+            return pyunits.convert(
+                b.shadow_factor
+                * b.ers_spacer_thickness
+                / (b.ers_conductivity * b.ers_conductivity_temperature_factor[t, x]),
+                to_units=pyunits.ohm * pyunits.m**2,
+            )
+
         @self.Expression(time, xdom, doc="Stack ohmic areal resistance outside the IEMs (L9 without R_AEM, R_CEM)")
         def resistance_cell(b, t, x):
             return b.num_triplets * b.resistance_triplet[t, x] + 2 * (
-                b.resistance_cem_ers[t, x]
-                + pyunits.convert(
-                    b.shadow_factor
-                    * b.spacer_thickness
-                    / (b.ers_conductivity * b.ers_conductivity_temperature_factor[t, x]),
-                    to_units=pyunits.ohm * pyunits.m**2,
-                )
+                b.resistance_cem_ers[t, x] + b.resistance_ers[t, x]
             )
 
         # ---------------- potentials (L10-L11) ----------------
@@ -1342,6 +1365,24 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 + b.electrode_voltage
             )
 
+        @self.Expression(
+            time,
+            xdom,
+            doc="Local voltage across the triplets and both end CEMs, ohmic "
+            "drops and membrane potentials: what the wires between the ERS "
+            "spacers and the end CEMs measure (Lugo et al. 2025, Section 3.3)",
+        )
+        def voltage_stack_x(b, t, x):
+            return (
+                b.voltage_cell_x[t, x]
+                - b.thermal_voltage
+                - 2
+                * pyunits.convert(
+                    b.resistance_ers[t, x] * b.current_density[t], to_units=pyunits.V
+                )
+                + b.voltage_membrane_x[t, x]
+            )
+
         self._trap_w = _trapezoid_weights(list(xdom))
 
         def _avg(expr_comp, *idx):
@@ -1358,6 +1399,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             doc="Stack applied voltage (length average of L11)",
         )
         self.voltage_cell = Expression(time, rule=_avg(self.voltage_cell_x))
+        self.voltage_stack = Expression(time, rule=_avg(self.voltage_stack_x))
         self.voltage_membrane = Expression(time, rule=_avg(self.voltage_membrane_x))
         self.resistance_cell_avg = Expression(time, rule=_avg(self.resistance_cell))
         self.resistance_membrane_avg = Expression(

@@ -75,6 +75,14 @@ The terms are grouped like Lugo's Eq 11 (Eq 5.55), so that the outputs compare d
 - $V_{cell} = R_{cell}\,i + N_{Tr}\sum_{IEM}(RT/F)\psi + V_t$ (`voltage_cell`). Here $R_{cell}$ is Eq 5.52 without $R_{AEM}$ and $R_{CEM}$ (BPM, solutions, DBLs, end membranes, ERS).
 - $V_{applied} = V_{cell} + V_m + V_{el}$
 
+The experiment measures its cell voltage with wires between each electrode-rinse spacer and the adjacent end CEM (Lugo et al. 2025, §3.3). The model quantity that corresponds to it, the voltage across all triplets and both end CEMs, ohmic drops and membrane potentials together, is
+
+$$
+V_{stack} = V_{cell} - V_t - 2R_{ERS}\,i + V_m, \qquad V_{applied} = V_{stack} + 2R_{ERS}\,i + V_t + V_{el}
+$$
+
+(`voltage_stack`, `voltage_stack_x`). The electrode-rinse channel holds two stacked spacers (Lugo 2025), so $R_{ERS} = \beta\,\delta_{ERS}/(\kappa_{ERS} f_{ERS})$ with $\delta_{ERS} = 2\delta$ (`ers_spacer_thickness`, `resistance_ers`); the replica uses $\delta$.
+
 `resistance_membrane[t,x,m]` $= (RT/F)\psi/i$ is reported as the effective IEM resistance. It includes the internal diffusion potential.
 
 ### 2.4 Unchanged
@@ -163,7 +171,7 @@ With a hold-up, the same tank concentrations need less leakage, so $\xi$ was ref
 | 10, 0.4 L | 9 % / 3 % | 0.20 V | 1.05 V | | | −0.92 / +0.32 / +0.60 | 29.8 |
 | **8, 0.3 L** | **7 % / 3 %** | **0.20 V** | 1.08 V | 854 / 1263 / 1512 / 1687 | 1000 / 1541 / 1829 / 1985 | −0.94 / +0.34 / +0.61 | 30.2 |
 
-**Adopted calibration of the updated model** (revised in Section 3.3: the heat fraction should be 0.25): $\varepsilon_r = 45$ (AEM/CEM), $\xi_{\mathrm{H^+}} = 8$, $f = 0.10$, $V_h = 0.3$ L, 30 V supply limit:
+**Calibration adopted at this stage** (superseded by Section 3.4): $\varepsilon_r = 45$ (AEM/CEM), $\xi_{\mathrm{H^+}} = 8$, $f = 0.10$, $V_h = 0.3$ L, 30 V supply limit:
 
 ```bash
 python lugo_batch.py --model updated --leak 8 --heat-fraction 0.10 --holdup 0.3 --v-max 30
@@ -196,7 +204,60 @@ The setup paper (Lugo et al. 2025, *Desalination* 615, 119290, with its SI, now 
 
 Consequences for the next calibration: set $f = 0.25$, compare the model to the measured $V_{cell}$ through the wire-to-wire quantity above, and treat the electrode-compartment voltage (now $V_{el} = 4$ V) as the term that has to absorb $V_{applied} - V_{cell}$ (6–7.6 V measured). The triplet voltage is then too high, which points at the IEM and BPM resistances (e.g. $\varepsilon_r$, the BPM transition thickness calibrated to Lugo Fig 3b) rather than at the heat balance.
 
-### 3.4 Remaining simplifications
+### 3.4 Calibration against the stack voltage between the end CEMs (current)
+
+Following Section 3.3, the voltage is now calibrated in two separate parts: the stack between the end CEMs ($V_{stack}$, against the measured $V_{cell}$) and the electrode compartments ($V_{el}$, against the measured $V_{applied} - V_{cell}$). The heat fraction is $f = 0.25$, consistent with the measured tank temperatures, and $V_t = 0$, since Lugo's additive 0.3 V has no place in this split.
+
+1. **IEM permittivities from the manufacturer resistances.** Lugo 2025 Table 1 gives the resistances of the AEM and CEM in 0.1 N NaCl: 5.1 and 7.5 Ω cm². Evaluating the model's own equations for that test (ideal Donnan in 0.1 M NaCl on both faces, Mackie–Meares diffusivities at 25 °C, Nernst–Einstein conductivity) and solving for $\varepsilon_r$ gives **47 for the AEM and 57 for the CEM** (previously 45 and 45, tuned to Lugo's model Fig 3b). This is an independent calibration: it uses no batch data. The BPM layers keep $\varepsilon_r = 60$. Table 1's BPM value, 3.2 Ω cm², is the average of the two layer membranes, and the layer pair gives 5.4 Ω cm² against about 6.4 for the sum. The CEM change lowers the CEM resistance by about 35 % and leaves the concentrations unchanged (the acid leakage is set by $\xi$ in the AEM).
+2. **BPM transition thickness from $V_{stack}$.** With the layer resistances fixed by $\varepsilon_r$, the transition layer is the only adjustable part of $R_{BPM}$: about $1.8\times10^{-4}$ Ω m² per nm against $1.3\times10^{-4}$ for both layers. Coarse grid, $\xi = 8$, 0.3 L hold-up, 30 V limit:
+
+   | $\varepsilon_r$ AEM / CEM | $2l$ (nm) | $V_{stack}$ 45 → 180 min (V) | $V_{stack}$ MAD vs measured $V_{cell}$ |
+   |---|---|---|---|
+   | 45 / 45 | 6.7 | 11.6 → 9.5 | 1.66 V |
+   | 45 / 45 | 2.7 | 9.7 → 8.0 | 0.50 V |
+   | 45 / 45 | 0 | 8.4 → 7.0 | 1.15 V |
+   | 47 / 57 | 2.7 | 8.7 → 7.5 | 0.67 V |
+   | 47 / 57 | 3.5 | 9.1 → 7.8 | 0.48 V |
+   | 47 / 57 | **4.5** | 9.6 → 8.2 | **0.39 V** |
+   | 47 / 57 | 5.0 (fine grid) | 9.9 → 8.4 | 0.48 V |
+
+   $2l = 4.5$ nm is adopted, between Strathmann's 2.7 nm estimate and the 6.7 nm needed to reproduce Lugo's model $R_{BPM}$. $R_{BPM}$ is then $9.3\times10^{-4}$ Ω m² at 15 min (Lugo's model: $1.35\times10^{-3}$).
+3. **Electrode voltage.** The electrode compartments must take up $V_{applied,exp} - (V_{stack} + 2R_{ERS} i)$. For this calibration that is 6.16, 6.31, 6.24 and 6.12 V at 45, 90, 135 and 180 min: constant to within 0.1 V, as electrode reactions at constant current should be. **$V_{el} = 6.2$ V** (Lugo assumes 4.0 V). The measured $V_{applied} - V_{cell}$ falls from 7.6 to 6.2 V only because the measured $V_{cell}$ stays flat while the model's $V_{stack}$ falls.
+
+**Calibration of the updated model** (now its defaults, except $\xi$ and the harness options):
+
+| Parameter | Value | Basis |
+|---|---|---|
+| $\varepsilon_r$ AEM / CEM / BPM layers | 47 / 57 / 60 | Manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1); Fan et al. 2022 for the layers |
+| BPM transition thickness $2l$ | 4.5 nm | Measured $V_{cell}$ (as $V_{stack}$) |
+| Electrode voltage $V_{el}$, thermal voltage $V_t$ | 6.2 V, 0 | Measured $V_{applied} - V_{stack}$ |
+| ERS thickness $\delta_{ERS}$ | $2\delta$ = 1.52 mm | Two stacked spacers (Lugo 2025) |
+| $\xi_{\mathrm{H^+}}$ | 8 | Tank concentrations (Section 3.2) |
+| Heat fraction $f$ | 0.25 | Measured tank temperatures (Section 3.3) |
+| Loop hold-up | 0.3 L | Early current efficiencies (Section 3.2); not reported in Lugo 2025 |
+| Supply limit | 30 V | Lugo 2025 §3.3 |
+
+```bash
+python lugo_batch.py --model updated --leak 8 --heat-fraction 0.25 --holdup 0.3 --v-max 30
+```
+
+Results (fine grid; `analysis/lugo_bmed_validation/results/updated_fig2_concentrations.png`, `updated_fig3_voltages_resistances.png`):
+
+| | 45 | 90 | 135 | 180 min | Error vs experiment |
+|---|---|---|---|---|---|
+| Acid H⁺ (mol m⁻³), model / exp. | 855 / 706 | 1259 / 1242 | 1501 / 1514 | 1664 / 1772 | MARD 7 % |
+| Base OH⁻ (mol m⁻³), model / exp. | 1001 / 933 | 1538 / 1529 | 1817 / 1860 | 1961 / 1949 | MARD 3 % |
+| $V_{applied}$ (V), model / exp. | 16.5 / 16.4 | 15.7 / 15.8 | 15.3 / 15.3 | 15.0 / 14.9 | MAD 0.06 V |
+| $V_{stack}$ / measured $V_{cell}$ (V) | 9.6 / 8.8 | 8.9 / 8.7 | 8.5 / 8.6 | 8.3 / 8.7 | MAD 0.40 V |
+| Liquid $T$ (°C) | 28.1 | 30.8 | 33.2 | 35.4 | Measured (Lugo 2025, comparable runs) 35.6–41.2 at 180 min |
+
+Remaining gaps:
+
+- $V_{stack}$ falls by 1.4 V between 45 and 180 min while the measured $V_{cell}$ stays flat; the gap is within the measurement error bars (±0.7–1.0 V) except at 180 min. In the model the fall comes mostly from the CEM (−0.76 V over five triplets, as the base becomes conductive), the BPM (−0.38 V, warming) and the AEM (−0.35 V), partly offset by the rising $V_m$ (+0.45 V).
+- The acid is 21 % high at 45 min, and the volume changes are as in Section 3.2.
+- The late-time rates are off in opposite directions: in the last 45 min the base gains 144 mol m⁻³ against 89 measured, and the acid 163 against 259 measured. The model's acid plateaus too early and its base too late.
+
+### 3.5 Remaining simplifications
 
 - Concentration polarization enters only through the DBL resistance. The Donnan equilibria use bulk, not membrane-surface, concentrations.
 - Ideal solutions: activity coefficients = 1, osmotic coefficient φ = 1, and the McCleskey conductivity over-predicts concentrated NaCl by about 30 %.
