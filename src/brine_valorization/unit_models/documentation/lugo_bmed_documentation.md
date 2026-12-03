@@ -397,7 +397,7 @@ Components: `osmotic_permeability[t,x,m]`, `flux_water[t,x,m,s]`.
 
 The BPM sits as base | AEL | CEL | acid, so its anode side is the base. Each layer is evaluated at the face it touches (AEL: base, CEL: acid).
 
-**Limiting current** (Strathmann et al. 1997, *J. Membr. Sci.* 125, 123, Eqs 24 and 29–32, with the salt concentration in the transition region set to zero), per layer:
+**Limiting current** (after Strathmann et al. 1997, *J. Membr. Sci.* 125, 123, Eqs 24, 27 and 30, with the salt concentration in the transition region set to zero), per layer:
 
 $$
 D^{lay}_{\mathrm{NaCl}} = \frac{2 D^{lay}_{\mathrm{Na^+}} D^{lay}_{\mathrm{Cl^-}}}{D^{lay}_{\mathrm{Na^+}} + D^{lay}_{\mathrm{Cl^-}}}, \qquad t^*_{lay} = \sum_{k\in\mathrm{ct}(lay)} t^{lay,s}_k \tag{5.21}
@@ -405,7 +405,7 @@ $$
 
 *Code:* [`bpm_layer_limiting_current`](../lugo_bmed.py#L1093-L1109) (lugo_bmed.py L1093–1109)
 
-*Source:* Strathmann 1997, Eq 24 (binary salt diffusivity) and Eqs 29–32 (Lugo ref. [62]).
+*Source:* our closure. The two-ion salt diffusivity is the standard 1:1-electrolyte form, not taken from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity (Strathmann p 129, Wilhelm p 20, Culcasi Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions of each layer.
 
 $$
 i_{lim,lay} = \frac{2F\, D^{lay}_{\mathrm{NaCl}}\, C^{lay}_{co,s}}{\ell_{lay}\;\mathrm{smax}(2t^*_{lay} - 1,\ 10^{-3};\ 10^{-5})} \tag{5.22}
@@ -413,9 +413,23 @@ $$
 
 *Code:* [`bpm_layer_limiting_current`](../lugo_bmed.py#L1093-L1109) (lugo_bmed.py L1093–1109)
 
-*Source:* Strathmann 1997, Eq 32, with the salt concentration in the transition region set to zero (Eqs 29–31).
+*Source:* derived from Strathmann 1997, Eqs 24, 27 and 30, with the salt concentration in the transition region set to zero (Lugo ref. [62]); the paper prints no closed form. Same balance as Culcasi 2022, Eqs 1–16 (Lugo ref. [22]).
 
-with $C^{lay}_{co,s}$ the layer's co-ion total at its face (Eq 5.11 and the co-ion form below it), $t^{lay,s}_k$ from Eq 5.13 over all four ions, and $\ell_{lay}$ the thickness of the one layer. The BPM limiting current is the smaller of the two:
+with $C^{lay}_{co,s}$ the layer's co-ion total at its face (Eq 5.11 and the co-ion form below it), $t^{lay,s}_k$ from Eq 5.13 over all four ions, and $\ell_{lay}$ the thickness of the one layer.
+
+**Derivation and checks.** Setting the transition-region concentration to zero in Strathmann's Eq 30 puts the counter-ion at the inner face of the layer at $X$ (no co-ions there). Strathmann's Eq 24 then gives $X = c_{ct,s} - \ell\, i\,(2t^*-1)/(2F D_{\mathrm{NaCl}})$, and his Eq 27 ($c_{co,s} = c_{ct,s} - X$) turns this into Eq 5.22. Strathmann prints no closed form; Culcasi 2022, Eqs 1–16, solves the same balance numerically with $D_{\mathrm{NaCl}} = 2\times10^{-11}$ m² s⁻¹ and fixed transport numbers 0.99 / 0.01.
+
+All three published treatments use one common salt diffusivity, not Eq 5.21: Strathmann (p 129, "a common diffusion coefficient $D_{\mathrm{Na^+}} = D_{\mathrm{Cl^-}} = D_{\mathrm{NaCl}}$ can be used"), Wilhelm 2001 (p 20, an average $D_m$ for co- and counter-ions) and Culcasi 2022. Eq 5.21 is the diffusivity of a 1:1 salt in an uncharged medium. Re-deriving Wilhelm's Eqs 15–17 with separate co- and counter-ion diffusivities (our own algebra) gives that form only in the limit $X \to 0$. For a highly charged layer ($c_{co} \ll X$) the limiting flux tends to $D_{co}\, c_{co,s}/\ell$, set by the co-ion diffusivity alone. Strathmann's $t^*$ is the transport number of the single counter-ion of NaCl (an input, 0.99 in his Fig 12); summing it over Na⁺ and H⁺ (CEL) or Cl⁻ and OH⁻ (AEL) is our extension.
+
+Lugo 2026 cites Wilhelm et al. 2001 (Lugo ref. [68]) for the BPM limiting current and Refs [22, 62] (Culcasi 2022, Strathmann 1997) for the BPM transport numbers, but prints no limiting-current equation. Wilhelm's form, from Nernst–Planck with linear profiles and equal diffusivities, is
+
+$$
+i_{lim,lay} = \frac{2F\, D_m\, c_{co,s}\,(c_{co,s} + X)}{\ell_{lay}\, X} \qquad \Big(= \frac{2F D_m c_s^2}{\ell_{lay} X}\ \text{with ideal Donnan}\Big)
+$$
+
+(Wilhelm 2001, Eqs 18 and 22; not implemented). It matches Eq 5.22 when $t^*$ is computed with equal diffusivities, $2t^*-1 = X/(c_{ct}+c_{co})$, except that $c_{ct}+c_{co}$ replaces $c_{ct}$, a difference that vanishes as $c_{co}/X \to 0$. Which form Lugo used is not stated.
+
+The BPM limiting current is the smaller of the two:
 
 $$
 i_{lim} = \mathrm{smin}(i_{lim,AEL},\ i_{lim,CEL};\ 10^{-3}\ \mathrm{A\,m^{-2}}) \tag{5.23}
@@ -1004,3 +1018,4 @@ Each equation in Section 5 and Sections 7–8 is followed by a *Source:* line gi
 - **Mills 1973**: R. Mills, Self-diffusion in normal and heavy water in the range 1–45°, *J. Phys. Chem.* 77 (1973) 685. doi:10.1021/j100624a025
 - **Peng 2024**: Z. Peng et al., Thermal effect of the stack in a bipolar membrane electrodialysis, *Desalination* 586 (2024) 117838. doi:10.1016/j.desal.2024.117838
 - **Strathmann 1997**: H. Strathmann, J.J. Krol, H.-J. Rapp, G. Eigenberger, Limiting current density and water dissociation in bipolar membranes, *J. Membr. Sci.* 125 (1997) 123–142. doi:10.1016/S0376-7388(96)00185-8 (Lugo ref. [62])
+- **Wilhelm 2001**: F.G. Wilhelm, I. Pünt, N.F.A. van der Vegt, M. Wessling, H. Strathmann, Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis, *J. Membr. Sci.* 182 (2001) 13–28. doi:10.1016/S0376-7388(00)00519-6 (Lugo ref. [68])

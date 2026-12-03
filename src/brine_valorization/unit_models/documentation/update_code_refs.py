@@ -140,9 +140,13 @@ SRC = {
             "$D_w$ = 2.299×10⁻⁹ m² s⁻¹ at 25 °C from Mills 1973.",
     "5.20": "Lugo 2026, Eq 8 without the hydraulic term; electro-osmotic term as Culcasi 2020, Eq 16 "
             "(Lugo ref. [21]).",
-    "5.21": "Strathmann 1997, Eq 24 (binary salt diffusivity) and Eqs 29–32 (Lugo ref. [62]).",
-    "5.22": "Strathmann 1997, Eq 32, with the salt concentration in the transition region set to zero "
-            "(Eqs 29–31).",
+    "5.21": "our closure. The two-ion salt diffusivity is the standard 1:1-electrolyte form, not taken "
+            "from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity "
+            "(Strathmann p 129, Wilhelm p 20, Culcasi Eqs 4–5). $t^*$ is Strathmann's counter-ion transport "
+            "number (p 129), summed here over both counter-ions of each layer.",
+    "5.22": "derived from Strathmann 1997, Eqs 24, 27 and 30, with the salt concentration in the "
+            "transition region set to zero (Lugo ref. [62]); the paper prints no closed form. "
+            "Same balance as Culcasi 2022, Eqs 1–16 (Lugo ref. [22]).",
     "5.23": f"{OURS}: the lower of the two layer limiting currents, smoothed.",
     "5.24": "option only: Eq 24 of the collaborator's unreviewed reference notes "
             "(`claude_docs/bmed_model_reference.pdf`); not in Lugo 2026 or a published source.",
