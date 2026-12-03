@@ -534,3 +534,13 @@ At $\xi_{\mathrm{H^+}}$ = 2 the volumes and the acid (concentration and moles) m
 - **New evidence on the Cl⁻ drag.** Lugo 2025 Table 1, note a, gives the manufacturer's water transfer for the BPM layer membranes: 180 mL F⁻¹ for CR61N and 115 mL F⁻¹ for AR103N, that is 10 and 6.4 mol F⁻¹. AR103 is the same AEM family as the stack AEM. Its 6.4 mol F⁻¹ (presumably measured in dilute NaCl) lies closer to the original $n_{h,\mathrm{Cl^-}}$ = 8 than to the 3.3 inferred from Fidaleo & Moresi's Neosepta pair value, which weakens the case for 3.3.
 
 **Status.** No physical input tried closes the leakage gap. $\xi_{\mathrm{H^+}}$ has no physical basis as a multiplier on $D_{\mathrm{H^+}}$: the bulk value already includes Grotthuss transport, which is usually suppressed in a membrane, not enhanced. It remains a lumped correction for missing leakage. Decision pending.
+
+**Decision: model frozen at the adopted defaults.** The model is physically grounded: Donnan–Manning partitioning, Manning–Meares co-ion diffusivity, Pitzer activities, activity-based potentials, and parameters from manufacturer data or the literature. It reproduces the base within 5 % and the acid within 13 %. Closing the rest of the acid gap would need at least one parameter with no physical basis ($\xi_{\mathrm{H^+}}$), plus re-tuned hydration numbers, and it would trade base accuracy for acid accuracy. We did not judge that worthwhile, so no leakage factor is adopted.
+
+Part of the remaining gap may come from differences between the experiment and the model's assumptions rather than from the membrane physics:
+- **Sampling.** 40 mL samples of acid and base were taken every 45 min (Lugo 2025); whether they were returned is not reported. The model assumes closed tanks.
+- **Shunt (bypass) currents and internal leakage** through the manifolds and gaskets. These lower the measured current efficiency, and the model does not include them.
+- **Membrane state.** The membranes may differ from the manufacturer's data after conditioning, and may swell differently in HCl than in NaCl.
+- **Operating details not reported,** for example the tank temperature and the hold-up volumes.
+
+The low measured acid current efficiency (0.33, against 0.53 for the base) is consistent with an acid-specific loss of this kind.
