@@ -140,8 +140,8 @@ SRC = {
             "$D_w$ = 2.299×10⁻⁹ m² s⁻¹ at 25 °C from Mills 1973.",
     "5.20": "Lugo 2026, Eq 8 without the hydraulic term; electro-osmotic term as Culcasi 2020, Eq 16 "
             "(Lugo ref. [21]).",
-    "5.21": "our closure. The two-ion salt diffusivity is the standard 1:1-electrolyte form, not taken "
-            "from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity "
+    "5.21": "our closure. The two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$); it is "
+            "not taken from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity "
             "(Strathmann p 129, Wilhelm p 20, Culcasi Eqs 4–5). $t^*$ is Strathmann's counter-ion transport "
             "number (p 129), summed here over both counter-ions of each layer.",
     "5.22": "derived from Strathmann 1997, Eqs 24, 27 and 30, with the salt concentration in the "

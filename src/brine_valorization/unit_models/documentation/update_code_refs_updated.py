@@ -93,16 +93,16 @@ SRC = {
     "8": "Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` "
          "(as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH "
          "$\\beta^{(0)}$, $\\beta^{(1)}$, $C^\\phi$ and the $\\theta$, $\\psi$ mixing terms equal Harvie 1984, "
-         "Tables 1–2; `pitzer.dat` attributes the temperature-dependent NaCl set to Appelo 2015. "
+         "Tables 1–2; the temperature-dependent NaCl set is Appelo 2015, Table 1. "
          "Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).",
     "9": "Harvie 1984, Eqs A.4a (with $b = 1.2$), A.4b, A.5b–A.5c ($\\alpha = 2$, $\\beta^{(2)} = 0$) and "
          "A.5d–A.5e; the $I + 10^{-3}$ offset in $g$, $g'$ is ours.",
     "10": "$A_\\phi$: one third of the Debye–Hückel limiting slope (Harvie 1984, p 749, which gives "
           "0.39 at 25 °C; this code gives 0.392), written out by us with constant $\\rho$. "
           "$\\varepsilon_w(t)$: Malmberg & Maryott 1956, Eq 5.",
-    "11": f"temperature function of the PHREEQC Pitzer parameters (the six coefficients per "
-          f"parameter in `pitzer.dat`), defined in the PHREEQC manual (Parkhurst & Appelo 2013{UNCHECKED}); "
-          "not printed in Appelo 2014 or Harvie 1984.",
+    "11": "Appelo 2015, Table 1 (caption: the polynomial and $T_R$ = 298.15 K), which also lists the NaCl "
+          "$\\beta^{(0)}$, $\\beta^{(1)}$, $C^\\phi$ coefficients used here (from Pitzer et al. 1984). The "
+          "temperature terms of the HCl and NaOH parameters are those of `pitzer.dat`.",
     "12": "Lugo 2026, Eq 2 (= Fan 2022, Eq 3b); $\\theta = 5.48$ from the same sources.",
     "13": "Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). $\\xi_{\\mathrm{H^+}}$ follows "
           "Lugo 2026 §3.1, which prints no equation.",

@@ -111,7 +111,7 @@ Lugo gives no $\varepsilon_r$. 60 is the middle of the range Fan et al. (2022) f
 
 | Component | Symbol | Value |
 |---|---|---|
-| `diffusivity_solution` | $D^{sol}_j$ | Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 (×10⁻⁹ m² s⁻¹), infinite dilution at 25 °C (CRC values; within 1 % of McCleskey 2012 λ⁰ through Nernst–Einstein) |
+| `diffusivity_solution` | $D^{sol}_j$ | Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 (×10⁻⁹ m² s⁻¹), infinite dilution at 25 °C (CRC 2016, p 5-75: 1.334, 2.032, 9.311, 5.273; within 1 % of McCleskey 2012 λ⁰ through Nernst–Einstein) |
 | `charge` | $z_j$ | +1, −1, +1, −1 |
 | `hydration_number` | $n_{h,j}$ | Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 (Culcasi et al. 2020 Eq 16, Lugo ref. 21) |
 | `diffusivity_water` | $D_w$ | 2.299×10⁻⁹ m² s⁻¹, water self-diffusion at 25 °C (Mills 1973) |
@@ -120,7 +120,7 @@ Lugo gives no $\varepsilon_r$. 60 is the middle of the range Fan et al. (2022) f
 | `obstruction_theta` | $\theta$ | 5.48 (Lugo Eq 2) |
 | `osmotic_coefficient` | $\phi$ | 1 |
 | `kinematic_viscosity` | $\nu_0$ | 0.91×10⁻⁶ m² s⁻¹ at 25 °C |
-| `diffusivity_channel_salt` | $D_s$ | Binary (Nernst–Hartley) diffusivity $2D_+D_-/(D_++D_-)$ of NaCl (salt), HCl (acid), NaOH (base), from $D^{sol}$ |
+| `diffusivity_channel_salt` | $D_s$ | Binary (Nernst–Hartley) diffusivity $2D_+D_-/(D_++D_-)$ of NaCl (salt), HCl (acid), NaOH (base), from $D^{sol}$ (CRC 2016, p 5-75) |
 | `sherwood_coefficient`, `sherwood_re_exponent`, `sherwood_sc_exponent` | $a$, $p$, $q$ | 0.43, 1/2, 1/3 |
 | `ers_cation_conc` | $C_{ERS}$ | 740 mol m⁻³ Na⁺ |
 | `coion_availability_conc` | $C_{1/2}$ | 10 mol m⁻³ (`salt_face` only) |
@@ -405,7 +405,7 @@ $$
 
 *Code:* [`bpm_layer_limiting_current`](../lugo_bmed.py#L1093-L1109) (lugo_bmed.py L1093–1109)
 
-*Source:* our closure. The two-ion salt diffusivity is the standard 1:1-electrolyte form, not taken from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity (Strathmann p 129, Wilhelm p 20, Culcasi Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions of each layer.
+*Source:* our closure. The two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$); it is not taken from Strathmann 1997, Wilhelm 2001 or Culcasi 2022, which all use one common salt diffusivity (Strathmann p 129, Wilhelm p 20, Culcasi Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions of each layer.
 
 $$
 i_{lim,lay} = \frac{2F\, D^{lay}_{\mathrm{NaCl}}\, C^{lay}_{co,s}}{\ell_{lay}\;\mathrm{smax}(2t^*_{lay} - 1,\ 10^{-3};\ 10^{-5})} \tag{5.22}
@@ -1006,6 +1006,7 @@ See `lugo_bmed_updated.md`.
 Each equation in Section 5 and Sections 7–8 is followed by a *Source:* line giving the reference and its equation number. Equation numbers were checked against the PDFs in the project Zotero library. "Lugo ref. [n]" is the reference number in Lugo et al. (2026).
 
 - **Lugo 2026**: A. Lugo et al., Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modeling and system design evaluation, *J. Membr. Sci.* 742 (2026) 125113. doi:10.1016/j.memsci.2025.125113
+- **CRC 2016**: W.M. Haynes (Ed.), *CRC Handbook of Chemistry and Physics*, 97th ed., CRC Press, 2016; P. Vanýsek, Ionic conductivity and diffusion at infinite dilution, pp 5-75–5-77
 - **Culcasi 2020**: A. Culcasi et al., On the modelling of an acid/base flow battery, *Appl. Energy* 277 (2020) 115576. doi:10.1016/j.apenergy.2020.115576 (Lugo ref. [21])
 - **Culcasi 2022**: A. Culcasi et al., A comprehensive multi-scale model for bipolar membrane electrodialysis (BMED), *Chem. Eng. J.* 437 (2022) 135317. doi:10.1016/j.cej.2022.135317 (Lugo ref. [22])
 - **Fan 2022**: H. Fan et al., Counterion mobility in ion-exchange membranes: spatial effect and valency-dependent electrostatic interaction, *ACS ES&T Eng.* 2 (2022) 1274–1286. doi:10.1021/acsestengg.1c00457 (Lugo ref. [57])

@@ -5,7 +5,7 @@ Steady-state, 1D, constant-current model of a bipolar membrane electrodialysis (
 - Code: [`lugo_bmed_updated.py`](../lugo_bmed_updated.py); Pitzer activities in [`pitzer.py`](../pitzer.py); shared helpers in [`lugo_bmed.py`](../lugo_bmed.py).
 - Validation and calibration history: [`lugo_bmed_updated.md`](lugo_bmed_updated.md).
 
-Every equation below is followed by its code location and its source. "Ours" marks a closure or numerical device of this implementation with no literature equation. Every source was checked against its PDF in the Zotero library, except the one marked †. The *Code:* and *Source:* lines are written by [`update_code_refs_updated.py`](update_code_refs_updated.py), which must be re-run after the code changes.
+Every equation below is followed by its code location and its source. "Ours" marks a closure or numerical device of this implementation with no literature equation. Every source was checked against its PDF in the Zotero library. The *Code:* and *Source:* lines are written by [`update_code_refs_updated.py`](update_code_refs_updated.py), which must be re-run after the code changes.
 
 ## 1. Layout and conventions
 
@@ -107,7 +107,7 @@ $$
 
 *Code:* [`ln_gamma`](../pitzer.py#L60-L113) (pitzer.py L60–113), [`ln_gamma_solution`](../lugo_bmed_updated.py#L912-L921) (lugo_bmed_updated.py L912–921), [`eq_ln_gamma_solution`](../lugo_bmed_updated.py#L937-L945) (lugo_bmed_updated.py L937–945)
 
-*Source:* Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` (as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH $\beta^{(0)}$, $\beta^{(1)}$, $C^\phi$ and the $\theta$, $\psi$ mixing terms equal Harvie 1984, Tables 1–2; `pitzer.dat` attributes the temperature-dependent NaCl set to Appelo 2015. Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).
+*Source:* Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` (as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH $\beta^{(0)}$, $\beta^{(1)}$, $C^\phi$ and the $\theta$, $\psi$ mixing terms equal Harvie 1984, Tables 1–2; the temperature-dependent NaCl set is Appelo 2015, Table 1. Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).
 
 and the same with cations and anions swapped for an anion $X$. The terms are
 
@@ -137,7 +137,7 @@ $$
 
 *Code:* [`_tfun`](../pitzer.py#L44-L47) (pitzer.py L44–47), [`BINARY`](../pitzer.py#L29-L39) (pitzer.py L29–39), [`THETA`](../pitzer.py#L40) (pitzer.py L40), [`PSI`](../pitzer.py#L41) (pitzer.py L41)
 
-*Source:* temperature function of the PHREEQC Pitzer parameters (the six coefficients per parameter in `pitzer.dat`), defined in the PHREEQC manual (Parkhurst & Appelo 2013†); not printed in Appelo 2014 or Harvie 1984.
+*Source:* Appelo 2015, Table 1 (caption: the polynomial and $T_R$ = 298.15 K), which also lists the NaCl $\beta^{(0)}$, $\beta^{(1)}$, $C^\phi$ coefficients used here (from Pitzer et al. 1984). The temperature terms of the HCl and NaOH parameters are those of `pitzer.dat`.
 
 ### 2.5 Membrane diffusivities
 
@@ -625,7 +625,7 @@ u.report()   # voltages, resistances, current efficiencies
 ## 6. References
 
 - **Appelo 2014**: C.A.J. Appelo, D.L. Parkhurst, V.E.A. Post, Equations for calculating hydrogeochemical reactions of minerals and gases such as CO₂ at high pressures and temperatures, *Geochim. Cosmochim. Acta* 125 (2014) 49–67. doi:10.1016/j.gca.2013.10.003 (the PHREEQC `pitzer.dat` database paper; it does not list the Pitzer coefficients used here)
-- **Appelo 2015**: C.A.J. Appelo, Principles, caveats and improvements in databases for calculating hydrogeochemical reactions in saline waters from 0 to 200 °C and 1 to 1000 atm, *Appl. Geochem.* 55 (2015) 62–71. doi:10.1016/j.apgeochem.2014.11.007 (NaCl Pitzer parameters, as attributed in `pitzer.dat`; only the electronic appendix is in Zotero)
+- **Appelo 2015**: C.A.J. Appelo, Principles, caveats and improvements in databases for calculating hydrogeochemical reactions in saline waters from 0 to 200 °C and 1 to 1000 atm, *Appl. Geochem.* 55 (2015) 62–71. doi:10.1016/j.apgeochem.2014.11.007 (Table 1: NaCl Pitzer parameters and their temperature function)
 - **CRC 2016**: W.M. Haynes (Ed.), *CRC Handbook of Chemistry and Physics*, 97th ed., CRC Press, 2016; P. Vanýsek, Ionic conductivity and diffusion at infinite dilution, pp 5-75–5-77
 - **Culcasi 2020**: A. Culcasi et al., On the modelling of an acid/base flow battery, *Appl. Energy* 277 (2020) 115576. doi:10.1016/j.apenergy.2020.115576
 - **Culcasi 2022**: A. Culcasi et al., A comprehensive multi-scale model for bipolar membrane electrodialysis (BMED), *Chem. Eng. J.* 437 (2022) 135317. doi:10.1016/j.cej.2022.135317
@@ -645,6 +645,5 @@ u.report()   # voltages, resistances, current efficiencies
 - **Malmberg & Maryott 1956**: C.G. Malmberg, A.A. Maryott, Dielectric constant of water from 0° to 100 °C, *J. Res. Natl. Bur. Stand.* 56 (1956) 1–8. doi:10.6028/jres.056.001
 - **McCleskey 2012**: R.B. McCleskey et al., A new method of calculating electrical conductivity with applications to natural waters, *Geochim. Cosmochim. Acta* 77 (2012) 369–382. doi:10.1016/j.gca.2011.10.031
 - **Mills 1973**: R. Mills, Self-diffusion in normal and heavy water in the range 1–45°, *J. Phys. Chem.* 77 (1973) 685. doi:10.1021/j100624a025
-- **Parkhurst & Appelo 2013**†: D.L. Parkhurst, C.A.J. Appelo, Description of input and examples for PHREEQC version 3, U.S. Geological Survey Techniques and Methods 6-A43 (2013). doi:10.3133/tm6A43
 - **Strathmann 1997**: H. Strathmann, J.J. Krol, H.-J. Rapp, G. Eigenberger, Limiting current density and water dissociation in bipolar membranes, *J. Membr. Sci.* 125 (1997) 123–142. doi:10.1016/S0376-7388(96)00185-8
 - **Wilhelm 2001**: F.G. Wilhelm, I. Pünt, N.F.A. van der Vegt, M. Wessling, H. Strathmann, Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis, *J. Membr. Sci.* 182 (2001) 13–28. doi:10.1016/S0376-7388(00)00519-6
