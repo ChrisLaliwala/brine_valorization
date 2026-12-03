@@ -777,15 +777,20 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         has_nid = self.config.has_nonideal_donnan
         has_mcd = self.config.has_manning_coion_diffusivity
         if has_nid or has_mcd:
-            self.donnan_coion_ratio = Var(
+            # Solved for ln r: r spans ~1e-15 (pure-water start) to ~0.5
+            self.donnan_log_coion_ratio = Var(
                 time,
                 xdom,
                 self.face_set,
-                initialize=0.05,
-                bounds=(0, 10),
+                initialize=-3,
+                bounds=(-80, 3),
                 units=pyunits.dimensionless,
-                doc="r = membrane co-ion concentration / fixed charge X",
+                doc="ln r, r = membrane co-ion concentration / fixed charge X",
             )
+
+            @self.Expression(time, xdom, self.face_set, doc="Co-ion ratio r")
+            def donnan_coion_ratio(b, t, x, m, ch):
+                return exp(b.donnan_log_coion_ratio[t, x, m, ch])
 
         @self.Expression(
             time,
@@ -931,10 +936,12 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
             def eq_donnan_manning(b, t, x, m, ch):
                 xi = b.manning_parameter[m]
+                lr = b.donnan_log_coion_ratio[t, x, m, ch]
                 r = b.donnan_coion_ratio[t, x, m, ch]
                 act_ct, act_co = _activity_sums(t, x, m, ch)
                 X = b.fixed_charge[m]
-                return r * (1 / xi + r) * exp(-1 / (1 + 2 * xi * r)) == (
+                # log form: well scaled for any r
+                return lr + log(1 / xi + r) - 1 / (1 + 2 * xi * r) == log(
                     act_ct * act_co / X**2
                 )
 
@@ -945,9 +952,10 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
             def eq_donnan_ratio(b, t, x, m, ch):
                 cct, cco, root = _donnan(t, x, m, ch)
-                return b.donnan_coion_ratio[t, x, m, ch] * 2 * b.fixed_charge[m] == (
-                    root - b.fixed_charge[m]
-                )
+                # r (1 + r) = C_ct C_co / X^2 in log form
+                return b.donnan_log_coion_ratio[t, x, m, ch] + log(
+                    1 + b.donnan_coion_ratio[t, x, m, ch]
+                ) == log(cct * cco / b.fixed_charge[m] ** 2)
 
         @self.Expression(
             time,
@@ -1749,15 +1757,18 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
         init_log.info_high("Control volumes initialized")
 
-        if self.config.has_nonideal_donnan:
-            from pyomo.util.calc_var_value import calculate_variable_from_constraint
-            for idx, v in self.ln_gamma_solution.items():
-                calculate_variable_from_constraint(v, self.eq_ln_gamma_solution[idx])
+        # Non-ideal Donnan: homotopy in the solution activity coefficients.
+        # The first solves use ideal solution activities (ln gamma fixed at 0);
+        # the Pitzer coefficients are switched on afterwards.
+        nid = self.config.has_nonideal_donnan
+        if nid:
+            self.eq_ln_gamma_solution.deactivate()
+            self.ln_gamma_solution.fix(0)
 
         # Donnan co-ion ratios: solve the scalar face equilibria directly
-        if hasattr(self, "donnan_coion_ratio"):
+        if hasattr(self, "donnan_log_coion_ratio"):
             nid = self.config.has_nonideal_donnan
-            for (t, x, m, ch), v in self.donnan_coion_ratio.items():
+            for (t, x, m, ch), v in self.donnan_log_coion_ratio.items():
                 X = value(self.fixed_charge[m])
                 ions = [j for j in _IONS]
                 cc = {j: value(getattr(self, ch).properties[t, x]
@@ -1772,14 +1783,15 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 rhs = cations * anions / X**2
                 if nid:
                     xi = value(self.manning_parameter[m])
-                    lo, hi = 0.0, 10.0
+                    lo, hi = -80.0, 3.0
                     for _ in range(100):
-                        r = 0.5 * (lo + hi)
-                        f = r * (1 / xi + r) * math.exp(-1 / (1 + 2 * xi * r))
-                        lo, hi = (r, hi) if f < rhs else (lo, r)
+                        lr = 0.5 * (lo + hi)
+                        r = math.exp(lr)
+                        f = lr + math.log(1 / xi + r) - 1 / (1 + 2 * xi * r)
+                        lo, hi = (lr, hi) if f < math.log(rhs) else (lo, lr)
+                    v.set_value(lr)
                 else:
-                    r = 0.5 * (math.sqrt(1 + 4 * rhs) - 1)
-                v.set_value(r)
+                    v.set_value(math.log(max(2 * rhs / (1 + math.sqrt(1 + 4 * rhs)), 1e-35)))
 
         # Internal field from the ohmic estimate psi = i l F / (RT kappa_mean)
         F = value(Constants.faraday_constant)
@@ -1814,10 +1826,14 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             init_log.info_high(
                 f"Stage 1 (no recombination): {idaeslog.condition(res)}"
             )
+            if nid:
+                self._release_activity_homotopy(opt, solve_log, init_log)
             self.eq_recombination.activate()
             for v in free:
                 v.unfix()
 
+        if nid and self.ln_gamma_solution[next(iter(self.ln_gamma_solution))].fixed:
+            self._release_activity_homotopy(opt, solve_log, init_log)
         with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
             res = opt.solve(self, tee=slc.tee)
         init_log.info_high(f"Unit solve: {idaeslog.condition(res)}")
@@ -1830,6 +1846,20 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 f"{self.name} failed to initialize: {res.solver.termination_condition}"
             )
         init_log.info(f"Initialization complete: {idaeslog.condition(res)}")
+
+    def _release_activity_homotopy(self, opt, solve_log, init_log):
+        """Solve with ideal solution activities, then switch on the Pitzer
+        coefficients and re-solve (initialization of the non-ideal Donnan
+        option)."""
+        from pyomo.util.calc_var_value import calculate_variable_from_constraint
+
+        with idaeslog.solver_log(solve_log, idaeslog.DEBUG) as slc:
+            res = opt.solve(self, tee=slc.tee)
+        init_log.info_high(f"Ideal-activity solve: {idaeslog.condition(res)}")
+        self.ln_gamma_solution.unfix()
+        self.eq_ln_gamma_solution.activate()
+        for idx, v in self.ln_gamma_solution.items():
+            calculate_variable_from_constraint(v, self.eq_ln_gamma_solution[idx])
 
     # ------------------------------------------------------------------
     def _get_stream_table_contents(self, time_point=0):

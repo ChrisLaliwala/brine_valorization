@@ -69,14 +69,19 @@ def ln_gamma(molality, T):
     b = 1.2
     A = a_phi(T)
     f = -A * (sI / (1 + b * sI) + (2 / b) * _log(1 + b * sI))
-    x = 2 * sI
+    # g(x) and g'(x) are differences of nearly equal terms at small x; their
+    # derivatives lose precision as I -> 0 (a pure-water channel). They
+    # multiply molalities, so evaluating them at I + 1e-3 mol/kg changes
+    # gamma by < 1e-4 relative while keeping the Jacobian well conditioned.
+    Ig = I + 1e-3
+    x = 2 * _sqrt(Ig)
     g = 2 * (1 - (1 + x) * _exp(-x)) / x**2
     gp = -2 * (1 - (1 + x + x**2 / 2) * _exp(-x)) / x**2
     B, Bp, C = {}, {}, {}
     for (c, a), (b0, b1, cphi) in BINARY.items():
         beta0, beta1 = _tfun(b0, T), _tfun(b1, T)
         B[c, a] = beta0 + beta1 * g
-        Bp[c, a] = beta1 * gp / I
+        Bp[c, a] = beta1 * gp / Ig
         C[c, a] = _tfun(cphi, T) / 2
     F = f + sum(m[c] * m[a] * Bp[c, a] for (c, a) in B)
     sum_mmC = sum(m[c] * m[a] * C[c, a] for (c, a) in B)
