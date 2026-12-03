@@ -871,21 +871,43 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             return cct, cco, sqrt(X**2 + 4 * cct * cco)
 
         if has_nid:
-
-            @self.Expression(
+            # A Var + Constraint rather than an Expression: the Pitzer tree
+            # is then built once per (t, x, channel) instead of being
+            # expanded into every expression that uses gamma.
+            self.ln_gamma_solution = Var(
                 time,
                 xdom,
                 self.channel_set,
                 self.ion_set,
+                initialize=0,
+                bounds=(-10, 10),
+                units=pyunits.dimensionless,
                 doc="ln of the solution single-ion activity coefficient (Pitzer)",
             )
-            def ln_gamma_solution(b, t, x, ch, j):
-                props = cvs[ch].properties[t, x]
-                mol = {
-                    k: props.molality_phase_comp["Liq", k] / (pyunits.mol / pyunits.kg)
-                    for k in _IONS
-                }
-                return pitzer.ln_gamma(mol, props.temperature / pyunits.K)[j]
+            _pitzer_cache = {}
+
+            def _pitzer(t, x, ch):
+                if (t, x, ch) not in _pitzer_cache:
+                    props = cvs[ch].properties[t, x]
+                    mol = {
+                        k: props.molality_phase_comp["Liq", k]
+                        / (pyunits.mol / pyunits.kg)
+                        for k in _IONS
+                    }
+                    _pitzer_cache[t, x, ch] = pitzer.ln_gamma(
+                        mol, props.temperature / pyunits.K
+                    )
+                return _pitzer_cache[t, x, ch]
+
+            @self.Constraint(
+                time,
+                xdom,
+                self.channel_set,
+                self.ion_set,
+                doc="Pitzer single-ion activity coefficients (pitzer.py)",
+            )
+            def eq_ln_gamma_solution(b, t, x, ch, j):
+                return b.ln_gamma_solution[t, x, ch, j] == _pitzer(t, x, ch)[j]
 
         def _activity_sums(t, x, m, ch):
             act = {
@@ -1726,6 +1748,11 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 outlvl=outlvl, optarg=optarg, solver=solver, hold_state=True
             )
         init_log.info_high("Control volumes initialized")
+
+        if self.config.has_nonideal_donnan:
+            from pyomo.util.calc_var_value import calculate_variable_from_constraint
+            for idx, v in self.ln_gamma_solution.items():
+                calculate_variable_from_constraint(v, self.eq_ln_gamma_solution[idx])
 
         # Donnan co-ion ratios: solve the scalar face equilibria directly
         if hasattr(self, "donnan_coion_ratio"):
