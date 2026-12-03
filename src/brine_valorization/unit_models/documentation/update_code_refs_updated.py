@@ -86,16 +86,23 @@ SRC = {
     "3": "Laliberté 2009, Eq 6.",
     "4": "$f_T$: Stokes–Einstein scaling (Lugo 2026 §2.2.1 corrects for temperature but prints no "
          "equation); $f_\\nu$: ours (constant density); $f_{ERS}$: McCleskey 2012, Eqs 7–8.",
-    "5": f"Harned & Robinson 1940{UNCHECKED}.",
+    "5": "Harned & Robinson 1940, Table II, Eq 5a ($\\Delta F^\\circ = 20454.96 - 27.8506\\,T + "
+         "0.078050\\,T^2$ cal mol⁻¹) divided by $2.303RT$. Gives 13.995 at 25 °C (measured 13.9965).",
     "6": "van 't Hoff relation; $\\phi = 1$ is our choice.",
     "7": "McCleskey 2012, Eqs 7–8 and Table 1 (0.1 converts mS cm⁻¹ to S m⁻¹).",
-    "8": f"Harvie 1984{UNCHECKED} (Pitzer equations in the Harvie–Møller–Weare form), with the "
-         f"PHREEQC `pitzer.dat` parameters (Appelo 2014{UNCHECKED}). Checked numerically against "
-         "Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).",
-    "9": f"Harvie 1984{UNCHECKED}; the $I + 10^{{-3}}$ offset in $g$, $g'$ is ours.",
-    "10": f"Debye–Hückel osmotic slope (Harvie 1984{UNCHECKED}); $\\varepsilon_w(t)$ from "
-          f"Malmberg & Maryott 1956{UNCHECKED}; constant $\\rho$ is ours.",
-    "11": f"PHREEQC temperature function (Appelo 2014{UNCHECKED}).",
+    "8": "Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` "
+         "(as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH "
+         "$\\beta^{(0)}$, $\\beta^{(1)}$, $C^\\phi$ and the $\\theta$, $\\psi$ mixing terms equal Harvie 1984, "
+         "Tables 1–2; `pitzer.dat` attributes the temperature-dependent NaCl set to Appelo 2015. "
+         "Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).",
+    "9": "Harvie 1984, Eqs A.4a (with $b = 1.2$), A.4b, A.5b–A.5c ($\\alpha = 2$, $\\beta^{(2)} = 0$) and "
+         "A.5d–A.5e; the $I + 10^{-3}$ offset in $g$, $g'$ is ours.",
+    "10": "$A_\\phi$: one third of the Debye–Hückel limiting slope (Harvie 1984, p 749, which gives "
+          "0.39 at 25 °C; this code gives 0.392), written out by us with constant $\\rho$. "
+          "$\\varepsilon_w(t)$: Malmberg & Maryott 1956, Eq 5.",
+    "11": f"temperature function of the PHREEQC Pitzer parameters (the six coefficients per "
+          f"parameter in `pitzer.dat`), defined in the PHREEQC manual (Parkhurst & Appelo 2013{UNCHECKED}); "
+          "not printed in Appelo 2014 or Harvie 1984.",
     "12": "Lugo 2026, Eq 2 (= Fan 2022, Eq 3b); $\\theta = 5.48$ from the same sources.",
     "13": "Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). $\\xi_{\\mathrm{H^+}}$ follows "
           "Lugo 2026 §3.1, which prints no equation.",
@@ -112,15 +119,16 @@ SRC = {
           "term of the internal diffusion potential, which the concentration-based Eq 20 does not "
           "carry either.",
     "19": "Lugo 2026, Eq 4.",
-    "20": f"Goldman 1943{UNCHECKED} (Nernst–Planck integrated at constant field); the $10^{{-6}}$ "
-          "offset is ours.",
+    "20": "Goldman 1943, Eq 11 (its Nernst–Planck Eq 1 integrated at constant field); the "
+          "$10^{-6}$ offset is ours.",
     "21": f"{OURS}: replaces the uncoupled diffusion + $t\\,i/(zF)$ flux of Lugo 2026, Eq 7.",
     "22": "definition.",
     "23": "Lugo 2026, Eq 6; the $f_T$ factor is ours; $D_w$ from Mills 1973.",
     "24": "Lugo 2026, Eq 8 without the hydraulic term; electro-osmosis as Culcasi 2020, Eq 16.",
-    "25": "ours. The two-ion salt diffusivity is the standard 1:1-electrolyte form; Strathmann 1997 "
-          "(p 129), Wilhelm 2001 (p 20) and Culcasi 2022 (Eqs 4–5) all use one common diffusivity. "
-          "$t^*$ is Strathmann's counter-ion transport number (p 129), summed over both counter-ions.",
+    "25": "the two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$). The BPM "
+          "papers use one common diffusivity instead: Strathmann 1997 (p 129), Wilhelm 2001 (p 20), "
+          "Culcasi 2022 (Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed "
+          "here over both counter-ions.",
     "26": "derived from Strathmann 1997, Eqs 24, 27 and 30, with the transition-region salt set to "
           "zero (no closed form printed; same balance as Culcasi 2022, Eqs 1–16). Lugo 2026 cites "
           "Wilhelm 2001 (Eqs 18, 22) for the BPM limiting current. The smooth minimum is ours.",

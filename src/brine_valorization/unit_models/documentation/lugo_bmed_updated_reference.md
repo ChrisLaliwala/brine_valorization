@@ -5,7 +5,7 @@ Steady-state, 1D, constant-current model of a bipolar membrane electrodialysis (
 - Code: [`lugo_bmed_updated.py`](../lugo_bmed_updated.py); Pitzer activities in [`pitzer.py`](../pitzer.py); shared helpers in [`lugo_bmed.py`](../lugo_bmed.py).
 - Validation and calibration history: [`lugo_bmed_updated.md`](lugo_bmed_updated.md).
 
-Every equation below is followed by its code location and its source. "Ours" marks a closure or numerical device of this implementation with no literature equation. References marked † are not in the Zotero library and have not been checked against the PDF. The *Code:* and *Source:* lines are written by [`update_code_refs_updated.py`](update_code_refs_updated.py), which must be re-run after the code changes.
+Every equation below is followed by its code location and its source. "Ours" marks a closure or numerical device of this implementation with no literature equation. Every source was checked against its PDF in the Zotero library, except the one marked †. The *Code:* and *Source:* lines are written by [`update_code_refs_updated.py`](update_code_refs_updated.py), which must be re-run after the code changes.
 
 ## 1. Layout and conventions
 
@@ -75,7 +75,7 @@ $$
 
 *Code:* [`kw`](../lugo_bmed_updated.py#L729-L739) (lugo_bmed_updated.py L729–739)
 
-*Source:* Harned & Robinson 1940†.
+*Source:* Harned & Robinson 1940, Table II, Eq 5a ($\Delta F^\circ = 20454.96 - 27.8506\,T + 0.078050\,T^2$ cal mol⁻¹) divided by $2.303RT$. Gives 13.995 at 25 °C (measured 13.9965).
 
 ### 2.4 Solution properties
 
@@ -107,7 +107,7 @@ $$
 
 *Code:* [`ln_gamma`](../pitzer.py#L60-L113) (pitzer.py L60–113), [`ln_gamma_solution`](../lugo_bmed_updated.py#L912-L921) (lugo_bmed_updated.py L912–921), [`eq_ln_gamma_solution`](../lugo_bmed_updated.py#L937-L945) (lugo_bmed_updated.py L937–945)
 
-*Source:* Harvie 1984† (Pitzer equations in the Harvie–Møller–Weare form), with the PHREEQC `pitzer.dat` parameters (Appelo 2014†). Checked numerically against Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).
+*Source:* Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` (as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH $\beta^{(0)}$, $\beta^{(1)}$, $C^\phi$ and the $\theta$, $\psi$ mixing terms equal Harvie 1984, Tables 1–2; `pitzer.dat` attributes the temperature-dependent NaCl set to Appelo 2015. Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).
 
 and the same with cations and anions swapped for an anion $X$. The terms are
 
@@ -117,7 +117,7 @@ $$
 
 *Code:* [`ln_gamma`](../pitzer.py#L60-L113) (pitzer.py L60–113)
 
-*Source:* Harvie 1984†; the $I + 10^{-3}$ offset in $g$, $g'$ is ours.
+*Source:* Harvie 1984, Eqs A.4a (with $b = 1.2$), A.4b, A.5b–A.5c ($\alpha = 2$, $\beta^{(2)} = 0$) and A.5d–A.5e; the $I + 10^{-3}$ offset in $g$, $g'$ is ours.
 
 with $b = 1.2$ kg^½ mol^−½, $g(x) = 2[1-(1+x)e^{-x}]/x^2$ and $g'(x) = -2[1-(1+x+x^2/2)e^{-x}]/x^2$. In the code, $g$ and $g'$ are evaluated at $I + 10^{-3}$ mol kg⁻¹ to keep the Jacobian finite in pure water. Debye–Hückel slope, with the water permittivity $\varepsilon_w(t)$ and $\rho = 997$ kg m⁻³:
 
@@ -127,7 +127,7 @@ $$
 
 *Code:* [`a_phi`](../pitzer.py#L50-L57) (pitzer.py L50–57)
 
-*Source:* Debye–Hückel osmotic slope (Harvie 1984†); $\varepsilon_w(t)$ from Malmberg & Maryott 1956†; constant $\rho$ is ours.
+*Source:* $A_\phi$: one third of the Debye–Hückel limiting slope (Harvie 1984, p 749, which gives 0.39 at 25 °C; this code gives 0.392), written out by us with constant $\rho$. $\varepsilon_w(t)$: Malmberg & Maryott 1956, Eq 5.
 
 Temperature dependence of each Pitzer parameter ($T_r = 298.15$ K):
 
@@ -137,7 +137,7 @@ $$
 
 *Code:* [`_tfun`](../pitzer.py#L44-L47) (pitzer.py L44–47), [`BINARY`](../pitzer.py#L29-L39) (pitzer.py L29–39), [`THETA`](../pitzer.py#L40) (pitzer.py L40), [`PSI`](../pitzer.py#L41) (pitzer.py L41)
 
-*Source:* PHREEQC temperature function (Appelo 2014†).
+*Source:* temperature function of the PHREEQC Pitzer parameters (the six coefficients per parameter in `pitzer.dat`), defined in the PHREEQC manual (Parkhurst & Appelo 2013†); not printed in Appelo 2014 or Harvie 1984.
 
 ### 2.5 Membrane diffusivities
 
@@ -237,7 +237,7 @@ $$
 
 *Code:* [`membrane_field`](../lugo_bmed_updated.py#L1057-L1065) (lugo_bmed_updated.py L1057–1065), [`flux_ion`](../lugo_bmed_updated.py#L1067-L1084) (lugo_bmed_updated.py L1067–1084), [`_goldman`](../lugo_bmed_updated.py#L158-L161) (lugo_bmed_updated.py L158–161)
 
-*Source:* Goldman 1943† (Nernst–Planck integrated at constant field); the $10^{-6}$ offset is ours.
+*Source:* Goldman 1943, Eq 11 (its Nernst–Planck Eq 1 integrated at constant field); the $10^{-6}$ offset is ours.
 
 One $\psi_m$ per membrane is fixed by the current it carries, so the ion fluxes always carry exactly $i$ and the channels stay electroneutral:
 
@@ -291,7 +291,7 @@ $$
 
 *Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1149-L1165) (lugo_bmed_updated.py L1149–1165)
 
-*Source:* ours. The two-ion salt diffusivity is the standard 1:1-electrolyte form; Strathmann 1997 (p 129), Wilhelm 2001 (p 20) and Culcasi 2022 (Eqs 4–5) all use one common diffusivity. $t^*$ is Strathmann's counter-ion transport number (p 129), summed over both counter-ions.
+*Source:* the two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$). The BPM papers use one common diffusivity instead: Strathmann 1997 (p 129), Wilhelm 2001 (p 20), Culcasi 2022 (Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions.
 
 $$
 i_{lim,lay} = \frac{2F\,D^{lay}_{\mathrm{NaCl}}\,C^{lay}_{co,s}}{\ell_{lay}\,\mathrm{smax}(2t^*_{lay}-1,\,10^{-3};\,10^{-5})}, \qquad i_{lim} = \mathrm{smin}(i_{lim,AEL},\,i_{lim,CEL};\,10^{-3}\ \mathrm{A\,m^{-2}}) \tag{26}
@@ -532,13 +532,13 @@ All `Var`s are fixed at build time (change with `.fix(value)`); `Param`s are mut
 | `bpm_transition_thickness` ($2l$) | 4.5 nm | fitted to the measured $V_{stack}$; Strathmann 1997 gives ≈2.7 nm |
 | `ers_conductivity` | Eq 7 for 0.74 m Na⁺ / 0.37 m SO₄²⁻ at 24 °C | Lugo 2026 Table 1 |
 | `bpm_na_fraction` | 0.5 | used only with `bpm_salt_split=fixed` |
-| `diffusivity_solution` ($D_j$, 25 °C) | Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 ×10⁻⁹ m² s⁻¹ | CRC Handbook† (infinite dilution) |
+| `diffusivity_solution` ($D_j$, 25 °C) | Na⁺ 1.33, Cl⁻ 2.03, H⁺ 9.31, OH⁻ 5.27 ×10⁻⁹ m² s⁻¹ | CRC 2016, p 5-75 (1.334, 2.032, 9.311, 5.273, rounded) |
 | `hydration_number` ($n_{h,j}$) | Na⁺ 6, Cl⁻ 8, H⁺ 1, OH⁻ 1 | Culcasi 2020, Eq 16 |
 | `diffusivity_water` ($D_w$) | 2.299×10⁻⁹ m² s⁻¹ | Mills 1973 |
 | `obstruction_theta` ($\theta$) | 5.48 | Lugo 2026 Eq 2 |
 | `water_ionization_constant` ($K_w$) | 10⁻⁸ mol² m⁻⁶ | 10⁻¹⁴ M² |
 | `kinematic_viscosity` ($\nu$, 25 °C) | 0.91×10⁻⁶ m² s⁻¹ | pure water |
-| `diffusivity_channel_salt` ($D_{s,ch}$) | $2D_+D_-/(D_++D_-)$ of NaCl, HCl, NaOH | binary-electrolyte diffusivity |
+| `diffusivity_channel_salt` ($D_{s,ch}$) | $2D_+D_-/(D_++D_-)$ of NaCl, HCl, NaOH | CRC 2016, p 5-75 |
 | `sherwood_coefficient`, exponents | 0.43, 1/2, 1/3 | Fidaleo 2005 Table 5 |
 | `ers_cation_conc` ($C_{ERS}$) | 740 mol m⁻³ | Lugo 2026 Table 1 (0.37 M Na₂SO₄) |
 | `osmotic_coefficient`, `dens_water`, `mw_water` | 1, 1000 kg m⁻³, 0.018015 kg mol⁻¹ | |
@@ -624,14 +624,16 @@ u.report()   # voltages, resistances, current efficiencies
 
 ## 6. References
 
-- **Appelo 2014**†: C.A.J. Appelo, D.L. Parkhurst, V.E.A. Post, Equations for calculating hydrogeochemical reactions of minerals and gases such as CO₂ at high pressures and temperatures, *Geochim. Cosmochim. Acta* 125 (2014) 49–67. doi:10.1016/j.gca.2013.10.003 (PHREEQC `pitzer.dat` parameters)
+- **Appelo 2014**: C.A.J. Appelo, D.L. Parkhurst, V.E.A. Post, Equations for calculating hydrogeochemical reactions of minerals and gases such as CO₂ at high pressures and temperatures, *Geochim. Cosmochim. Acta* 125 (2014) 49–67. doi:10.1016/j.gca.2013.10.003 (the PHREEQC `pitzer.dat` database paper; it does not list the Pitzer coefficients used here)
+- **Appelo 2015**: C.A.J. Appelo, Principles, caveats and improvements in databases for calculating hydrogeochemical reactions in saline waters from 0 to 200 °C and 1 to 1000 atm, *Appl. Geochem.* 55 (2015) 62–71. doi:10.1016/j.apgeochem.2014.11.007 (NaCl Pitzer parameters, as attributed in `pitzer.dat`; only the electronic appendix is in Zotero)
+- **CRC 2016**: W.M. Haynes (Ed.), *CRC Handbook of Chemistry and Physics*, 97th ed., CRC Press, 2016; P. Vanýsek, Ionic conductivity and diffusion at infinite dilution, pp 5-75–5-77
 - **Culcasi 2020**: A. Culcasi et al., On the modelling of an acid/base flow battery, *Appl. Energy* 277 (2020) 115576. doi:10.1016/j.apenergy.2020.115576
 - **Culcasi 2022**: A. Culcasi et al., A comprehensive multi-scale model for bipolar membrane electrodialysis (BMED), *Chem. Eng. J.* 437 (2022) 135317. doi:10.1016/j.cej.2022.135317
 - **Fan 2022**: H. Fan et al., Counterion mobility in ion-exchange membranes: spatial effect and valency-dependent electrostatic interaction, *ACS ES&T Eng.* 2 (2022) 1274–1286. doi:10.1021/acsestengg.1c00457
 - **Fidaleo 2005**: M. Fidaleo, M. Moresi, Optimal strategy to model the electrodialytic recovery of a strong electrolyte, *J. Membr. Sci.* 260 (2005) 90–111. doi:10.1016/j.memsci.2005.01.048
-- **Goldman 1943**†: D.E. Goldman, Potential, impedance, and rectification in membranes, *J. Gen. Physiol.* 27 (1943) 37–60. doi:10.1085/jgp.27.1.37
-- **Harned & Robinson 1940**†: H.S. Harned, R.A. Robinson, A note on the temperature variation of the ionisation constants of weak electrolytes, *Trans. Faraday Soc.* 36 (1940) 973–978. doi:10.1039/TF9403600973
-- **Harvie 1984**†: C.E. Harvie, N. Møller, J.H. Weare, The prediction of mineral solubilities in natural waters: the Na–K–Mg–Ca–H–Cl–SO₄–OH–HCO₃–CO₃–CO₂–H₂O system to high ionic strengths at 25 °C, *Geochim. Cosmochim. Acta* 48 (1984) 723–751. doi:10.1016/0016-7037(84)90098-X
+- **Goldman 1943**: D.E. Goldman, Potential, impedance, and rectification in membranes, *J. Gen. Physiol.* 27 (1943) 37–60. doi:10.1085/jgp.27.1.37
+- **Harned & Robinson 1940**: H.S. Harned, R.A. Robinson, A note on the temperature variation of the ionisation constants of weak electrolytes, *Trans. Faraday Soc.* 36 (1940) 973–978. doi:10.1039/TF9403600973
+- **Harvie 1984**: C.E. Harvie, N. Møller, J.H. Weare, The prediction of mineral solubilities in natural waters: the Na–K–Mg–Ca–H–Cl–SO₄–OH–HCO₃–CO₃–CO₂–H₂O system to high ionic strengths at 25 °C, *Geochim. Cosmochim. Acta* 48 (1984) 723–751. doi:10.1016/0016-7037(84)90098-X
 - **Kamcev 2018**: J. Kamcev, D.R. Paul, G.S. Manning, B.D. Freeman, Ion diffusion coefficients in ion exchange membranes: significance of counterion condensation, *Macromolecules* 51 (2018) 5519–5529. doi:10.1021/acs.macromol.8b00645
 - **Kitto 2022**: D. Kitto, J. Kamcev, Manning condensation in ion exchange membranes: a review on ion partitioning and diffusion models, *J. Polym. Sci.* 60 (2022) 2929–2973. doi:10.1002/pol.20210810
 - **Laliberté 2009**: M. Laliberté, A model for calculating the heat capacity of aqueous solutions, with updated density and viscosity data, *J. Chem. Eng. Data* 54 (2009) 1725–1760. doi:10.1021/je8008123
@@ -640,8 +642,9 @@ u.report()   # voltages, resistances, current efficiencies
 - **Li 2021**: Y. Li et al., Bipolar membrane electrodialysis for ammonia recovery from synthetic urine, *Environ. Sci. Technol.* 55 (2021) 14886. doi:10.1021/acs.est.1c05316
 - **Lugo 2025**: A. Lugo et al., Operational optimization of bipolar membrane electrodialysis for acid and base production in zero liquid discharge of high-salinity brine, *Desalination* 615 (2025) 119290. doi:10.1016/j.desal.2025.119290
 - **Lugo 2026**: A. Lugo et al., Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modeling and system design evaluation, *J. Membr. Sci.* 742 (2026) 125113. doi:10.1016/j.memsci.2025.125113
-- **Malmberg & Maryott 1956**†: C.G. Malmberg, A.A. Maryott, Dielectric constant of water from 0° to 100 °C, *J. Res. Natl. Bur. Stand.* 56 (1956) 1–8. doi:10.6028/jres.056.001
+- **Malmberg & Maryott 1956**: C.G. Malmberg, A.A. Maryott, Dielectric constant of water from 0° to 100 °C, *J. Res. Natl. Bur. Stand.* 56 (1956) 1–8. doi:10.6028/jres.056.001
 - **McCleskey 2012**: R.B. McCleskey et al., A new method of calculating electrical conductivity with applications to natural waters, *Geochim. Cosmochim. Acta* 77 (2012) 369–382. doi:10.1016/j.gca.2011.10.031
 - **Mills 1973**: R. Mills, Self-diffusion in normal and heavy water in the range 1–45°, *J. Phys. Chem.* 77 (1973) 685. doi:10.1021/j100624a025
+- **Parkhurst & Appelo 2013**†: D.L. Parkhurst, C.A.J. Appelo, Description of input and examples for PHREEQC version 3, U.S. Geological Survey Techniques and Methods 6-A43 (2013). doi:10.3133/tm6A43
 - **Strathmann 1997**: H. Strathmann, J.J. Krol, H.-J. Rapp, G. Eigenberger, Limiting current density and water dissociation in bipolar membranes, *J. Membr. Sci.* 125 (1997) 123–142. doi:10.1016/S0376-7388(96)00185-8
 - **Wilhelm 2001**: F.G. Wilhelm, I. Pünt, N.F.A. van der Vegt, M. Wessling, H. Strathmann, Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis, *J. Membr. Sci.* 182 (2001) 13–28. doi:10.1016/S0376-7388(00)00519-6
