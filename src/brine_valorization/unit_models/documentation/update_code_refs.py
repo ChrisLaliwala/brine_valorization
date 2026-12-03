@@ -3,9 +3,12 @@ lugo_bmed_documentation.md.
 
 Every displayed equation there carries a tag, ``\\tag{5.7}``. This script
 looks up, for each tag in REFS below, the line range of each named code
-object, and writes one line after the equation block:
+object, and writes two lines after the equation block, the code location and
+the literature source (SRC below, with the equation number in that source):
 
     *Code:* [`diffusivity_membrane`](../lugo_bmed.py#L835-L851) (L835–851)
+
+    *Source:* Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; ...)
 
 Existing ``*Code:*`` lines are replaced, so the script can be re-run after
 any change to the code. A name is resolved as, in order: a function
@@ -100,6 +103,102 @@ REFS = {
 }
 SOURCES = {M: MODEL, B: BATCH}
 
+# Literature source of each equation, with the equation number in that
+# reference (checked against the PDFs in the Zotero library). "Ours" marks a
+# closure or numerical device of this implementation. Short names refer to
+# Section 10 of the document.
+OURS = "our implementation (no literature equation)"
+SRC = {
+    "5.0": f"{OURS}: smooth max/min for differentiability.",
+    "5.1": "our closure (equations doc, decision D11): volume additivity of water and dry polymer; "
+           "Lugo 2026 Table 1 gives IEC and water content but no polymer density.",
+    "5.2": "our closure (D11): Lugo 2026 Table 1 IEC per dry mass, expressed per volume of sorbed water.",
+    "5.2a": "Laliberté 2009, Eq 6 (pure-water viscosity). Not re-checked: the Zotero item holds "
+            "data files only, no PDF.",
+    "5.3": "Stokes–Einstein scaling $D \\propto T/\\eta_w$ (Lugo 2026 §2.2.1 corrects diffusivities "
+           "for temperature but prints no equation).",
+    "5.4": f"{OURS}: kinematic viscosity scaled with $\\eta_w$ at constant density.",
+    "5.5": "McCleskey 2012, Eqs 7–8 with the Table 1 coefficients, for the ERS solution of Lugo 2026 Table 1.",
+    "5.6": "Lugo 2026, Eq 2; form confirmed against Fan 2022, Eq 3b (Lugo ref. [57]); "
+           "$\\theta = 5.48$ from the same sources.",
+    "5.7": "Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). The $\\xi_{\\mathrm{H^+}}$ "
+           "multiplier follows Lugo 2026 §3.1, which prints no equation.",
+    "5.8": "van 't Hoff relation with osmotic coefficient $\\phi = 1$ (our choice, D7); Lugo 2026 prints "
+           "no osmotic-pressure equation.",
+    "5.9": "McCleskey 2012, Eq 8 (ionic molal conductivity), coefficients from its Table 1.",
+    "5.10": "McCleskey 2012, Eq 7; the factor 0.1 converts mS cm⁻¹ to S m⁻¹.",
+    "5.11": "Lugo 2026, Eq 3 (ideal Donnan, 1:1 salt; = Ledingham 2024a, Eq 18 with unit activity "
+            "coefficients), applied to the counter-ion total (our choice, D3).",
+    "5.12": "co-ion total from membrane electroneutrality, Ledingham 2024a, Eq 19; the split by bulk "
+            "share is our choice (D3).",
+    "5.13": "Lugo 2026, Eq 4.",
+    "5.14": "Lugo 2026, Eq 4, evaluated at the face-averaged concentrations (our choice).",
+    "5.15": f"{OURS}: the `salt_face` transport-number basis.",
+    "5.16": "Lugo 2026, Eq 7 (diffusive term), written per membrane, anode → cathode positive (D4).",
+    "5.17": "Lugo 2026, Eq 7 (migration term $t\\,i/(zF)$), per membrane (D4).",
+    "5.18": "Lugo 2026, Eq 7.",
+    "5.19": "Lugo 2026, Eq 6 (method of Lugo ref. [65]); the $f_T$ factor is our addition; "
+            "$D_w$ = 2.299×10⁻⁹ m² s⁻¹ at 25 °C from Mills 1973.",
+    "5.20": "Lugo 2026, Eq 8 without the hydraulic term; electro-osmotic term as Culcasi 2020, Eq 16 "
+            "(Lugo ref. [21]).",
+    "5.21": "Strathmann 1997, Eq 24 (binary salt diffusivity) and Eqs 29–32 (Lugo ref. [62]).",
+    "5.22": "Strathmann 1997, Eq 32, with the salt concentration in the transition region set to zero "
+            "(Eqs 29–31).",
+    "5.23": f"{OURS}: the lower of the two layer limiting currents, smoothed.",
+    "5.24": "option only: Eq 24 of the collaborator's unreviewed reference notes "
+            "(`claude_docs/bmed_model_reference.pdf`); not in Lugo 2026 or a published source.",
+    "5.25": "our closure (equations doc §5.4, D8); Lugo 2026 §2.2.2 uses the BPM limiting current "
+            "(Lugo ref. [68]) for the H⁺/OH⁻ transport numbers but prints no equation.",
+    "5.26": "`selectivity`: Ledingham 2024b, Eqs 35–36 (like-charge selectivity); `culcasi`: "
+            "Culcasi 2022, Eqs 6–11 (Lugo ref. [22]); `fixed`: our option.",
+    "5.27": f"{OURS}: salt-leakage fluxes from Eqs 5.25–5.26, directions as in Section 2.",
+    "5.28": "Ledingham 2024b, Eq 29 ($J_{BPM} = i/F$), reduced by the salt share (our closure).",
+    "5.29": "Lugo 2026, Eq 8 applied to the BPM (our closure: layers in series); electro-osmosis as "
+            "Culcasi 2020, Eq 16.",
+    "5.30": "channel balance implied by the Lugo 2026 Eq 7 sign convention (flux positive into the "
+            "channel); written out by us.",
+    "5.31": "as Eq 5.30, plus water-splitting OH⁻ (Ledingham 2024b, Eq 29).",
+    "5.32": "as Eq 5.30, plus water-splitting H⁺ (Ledingham 2024b, Eq 29).",
+    "5.33": "Lugo 2026, Eq 8 (the $G_{split/recombination}$ term), split ½ $r_{ws}$ to each side "
+            "(our stoichiometric reading).",
+    "5.34": f"{OURS}: the IDAES 1D control-volume material balance.",
+    "5.35": "reaction stoichiometry H⁺ + OH⁻ → H₂O.",
+    "5.36": "water equilibrium $C_{H^+}C_{OH^-} = K_w$ in our rearranged form; the same root as "
+            "Ledingham 2024b, Eq 18.",
+    "5.37": "Lugo 2026, Eq 5 (= Ledingham 2024a, Eq 15).",
+    "5.38": "Ledingham 2024a, Eqs 22–23 (Lugo ref. [63]).",
+    "5.39": f"{OURS}: Gauss–Legendre quadrature of Eq 5.38.",
+    "5.40": "Ledingham 2024a, Eq 23.",
+    "5.41": "Ledingham 2024b, Eq 28, plus the transition-region resistance of Strathmann 1997, "
+            "Eqs 3–5 (Lugo refs. [24], [62]).",
+    "5.42": "Lugo 2026, Eq 9 ($\\beta\\delta/\\kappa$ terms).",
+    "5.43": "Lugo 2026, Eq 9 ($R_{CEM@ERS}$), evaluated with Lugo 2026 Eqs 3 and 5 (our evaluation).",
+    "5.44": "Lugo 2026, Eq 9 ($\\beta\\delta/\\kappa_{ERS}$); $\\kappa_{ERS}(T)$ from McCleskey 2012, Eqs 7–8.",
+    "5.45": "the Re and Sc definitions of the Fidaleo 2005 Table 5 correlations (Lugo ref. [76]).",
+    "5.46": "Fidaleo 2005, Table 5 (spacer-filled channels, 50 < Re < 700).",
+    "5.47": "definition of the Sherwood number, with $d_h$ as the length scale (Fidaleo 2005).",
+    "5.48": "solution transport number as Culcasi 2020, Eq 25 (monovalent ions); membrane value from "
+            "Eqs 5.13–5.15.",
+    "5.49": "interface flux balance of Culcasi 2020, Eqs 24 and 26 (the polarization behind Fidaleo 2005, "
+            "Eq 19), with the 0.01 floor ours.",
+    "5.50": "Fidaleo 2005, Eq 18 (linear profile across the boundary layer).",
+    "5.51": "Lugo 2026, Eq 9.",
+    "5.52": "Lugo 2026, Eq 9.",
+    "5.53": "Peng 2024, Eqs 4–5, with concentrations for activities and the permselectivity written as "
+            "$2\\alpha_m - 1$ (our choice). Lugo 2026 cites refs. [30, 78] without an equation.",
+    "5.54": "Li 2021, Eq 11 (Lugo ref. [83]); = Peng 2024, Eq 6 with $\\alpha_{BM} = 1$ and concentrations.",
+    "5.55": "Lugo 2026, Eqs 10–11.",
+    "5.56": f"{OURS}: trapezoid average over the discretization.",
+    "5.57": "definitions.",
+    "5.58": "Lugo 2026, Eq 12 (second, flow form).",
+    "5.59": f"{OURS}: charge diagnostics.",
+    "7.1": f"{OURS}: inlet specification for MCAS with constant density.",
+    "8.1": f"{OURS}; the 30 V–30 A supply is from Lugo 2026 §2.1.",
+    "8.2": f"{OURS}: forward Euler on the well-mixed tank balance (Ledingham 2024b, Eq 45, without its "
+           "loop delay).",
+    "8.3": f"{OURS}: lumped heat balance; the heat fraction $f$ is calibrated (Section 8).",
+}
+
 
 def _index(path):
     """name -> (first, last) line of function defs and assignments."""
@@ -157,11 +256,17 @@ def build_lines():
             anchor = f"#L{first}" if first == last else f"#L{first}-L{last}"
             parts.append(f"[`{label}`]({rel.as_posix()}{anchor}) ({path.name} {rng})")
         out[tag] = "*Code:* " + ", ".join(parts)
+        if tag in SRC:
+            out[tag] += "\n\n*Source:* " + SRC[tag]
+    missing = set(REFS) - set(SRC)
+    if missing:
+        raise KeyError(f"no source for equations {sorted(missing)}")
     return out
 
 
 def render(doc_text):
-    lines = [ln for ln in doc_text.split("\n") if not ln.startswith("*Code:* ")]
+    lines = [ln for ln in doc_text.split("\n")
+             if not ln.startswith(("*Code:* ", "*Source:* "))]
     refs = build_lines()
     seen = set()
     result = []

@@ -71,6 +71,7 @@ import idaes.logger as idaeslog
 from watertap.core import ControlVolume1DBlock, InitializationMixin
 from watertap.core.solvers import get_solver
 
+from brine_valorization.unit_models import pitzer
 from brine_valorization.unit_models.lugo_bmed import (
     MCCLESKEY_COEFFS,
     mccleskey_conductivity,
@@ -106,6 +107,22 @@ _ANODE_SIDE = {"AEM": "acid", "CEM": "salt"}
 _CATHODE_SIDE = {"AEM": "salt", "CEM": "base"}
 # Channel each BPM layer faces
 _LAYER_FACE = {"AEL": "base", "CEL": "acid"}
+def _co_ions(m):
+    return _CATIONS if m in ("AEM", "AEL") else _ANIONS
+
+
+# Square-lattice representation counts r2(n) for 0 < n <= 30, for the
+# Manning function A(1; X/xi) = sum_{(m1,m2) != 0} [pi (m1^2 + m2^2) + s]^-2,
+# s = 1 + 2 xi / X (Kamcev et al. 2018 Eq 13); the tail beyond n = 30 is
+# replaced by its integral 1/(pi (30.5) + s). Error < 2e-4 for s >= 1.
+_R2 = ((1, 4), (2, 4), (4, 4), (5, 8), (8, 4), (9, 4), (10, 8), (13, 8), (16, 4),
+       (17, 8), (18, 4), (20, 8), (25, 12), (26, 8), (29, 8))
+
+
+def _manning_A(s):
+    return sum(c / (math.pi * n + s) ** 2 for n, c in _R2) + 1 / (math.pi * 30.5 + s)
+
+
 _FACES = (
     ("AEM", "acid"),
     ("AEM", "salt"),
@@ -270,6 +287,41 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             doc="D(T) = D(25 C) (T/T_ref) eta_w(T_ref)/eta_w(T) (Stokes-Einstein), "
             "nu(T) = nu(25 C) eta_w(T)/eta_w(T_ref), with the water viscosity "
             "of Laliberte (2009) Eq 6.",
+        ),
+    )
+
+    CONFIG.declare(
+        "has_kw_temperature_dependence",
+        ConfigValue(
+            default=False,
+            domain=Bool,
+            description="Evaluate the water ionization constant K_w at the "
+            "stack temperature (Harned & Robinson 1940) instead of 1e-14 M2",
+            doc="pK_w = 4470.99/T - 6.0875 + 0.01706 T (T in K): 13.995 at "
+            "25 C, 13.68 at 35 C. Used in the water equilibrium, the BPM "
+            "transition-layer resistance and the BPM potential.",
+        ),
+    )
+
+    CONFIG.declare(
+        "has_nonideal_donnan",
+        ConfigValue(
+            default=False,
+            domain=Bool,
+            description="Donnan-Manning sorption: Pitzer activity coefficients "
+            "in the channels, Manning counter-ion condensation in the membranes",
+            doc="Kitto & Kamcev (2022) Eqs 16-20; solution gamma from pitzer.py "
+            "(PHREEQC pitzer.dat).",
+        ),
+    )
+    CONFIG.declare(
+        "has_manning_coion_diffusivity",
+        ConfigValue(
+            default=False,
+            domain=Bool,
+            description="Co-ion diffusivity in the AEM/CEM from Manning-Meares "
+            "(Kamcev et al. 2018 Eq 17) instead of the counter-ion "
+            "electrostatic factor exp(-O z^2)",
         ),
     )
 
@@ -536,6 +588,16 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             units=pyunits.A / pyunits.m**2,
             doc="Current density i (uniform along x, D15)",
         )
+        self.manning_parameter = Var(
+            self.membrane_set,
+            initialize=2.0,
+            bounds=(1, 10),
+            units=pyunits.dimensionless,
+            # Kitto & Kamcev (2022) Section 2.2.1: xi ~ 2 as a first
+            # approximation for commercial IEMs when b is unknown.
+            doc="Manning linear charge density parameter xi = lambda_B / b",
+        )
+        self.manning_parameter.fix()
         self.h_leakage_factor = Var(
             initialize=1,
             bounds=(0, 1e3),
@@ -640,6 +702,20 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
 
         has_td = self.config.has_temperature_dependence
 
+        has_kwt = self.config.has_kw_temperature_dependence
+
+        @self.Expression(time, xdom, doc="Water ionization constant K_w(T)")
+        def kw(b, t, x):
+            if not has_kwt:
+                return b.water_ionization_constant
+            tk = _temperature(t, x) / pyunits.K
+            # Harned & Robinson (1940); 1 M^2 = 1e6 (mol/m3)^2
+            return (
+                10 ** (6 - (4470.99 / tk - 6.0875 + 0.01706 * tk))
+                * pyunits.mol**2
+                / pyunits.m**6
+            )
+
         def _eta_water(tc):
             """Water viscosity in mPa s, Laliberte (2009) Eq 6; tc in deg C."""
             return (tc + 246) / ((0.05594 * tc + 5.2842) * tc + 137.37)
@@ -698,6 +774,19 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 )
             )
 
+        has_nid = self.config.has_nonideal_donnan
+        has_mcd = self.config.has_manning_coion_diffusivity
+        if has_nid or has_mcd:
+            self.donnan_coion_ratio = Var(
+                time,
+                xdom,
+                self.face_set,
+                initialize=0.05,
+                bounds=(0, 10),
+                units=pyunits.dimensionless,
+                doc="r = membrane co-ion concentration / fixed charge X",
+            )
+
         @self.Expression(
             time,
             xdom,
@@ -707,11 +796,21 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         def diffusivity_membrane(b, t, x, m, j):
             th = b.water_volume_fraction[m]
+            if has_mcd and m in _MONOPOLAR and j in _co_ions(m):
+                # Kamcev et al. (2018) Eq 17: tortuosity x (1 - A/3), with
+                # A(1; X/xi) at the mean co-ion ratio of the two faces
+                rbar = 0.5 * (
+                    b.donnan_coion_ratio[t, x, m, _ANODE_SIDE[m]]
+                    + b.donnan_coion_ratio[t, x, m, _CATHODE_SIDE[m]]
+                )
+                elec = 1 - _manning_A(1 + 2 * b.manning_parameter[m] * rbar) / 3
+            else:
+                elec = exp(-b.obstruction_factor[t, x, m] * b.charge[j] ** 2)
             d = (
                 b.diffusivity_solution[j]
                 * b.diffusivity_temperature_factor[t, x]
                 * (th / (2 - th)) ** 2
-                * exp(-b.obstruction_factor[t, x, m] * b.charge[j] ** 2)
+                * elec
             )
             if m == "AEM" and j == "H_+":
                 d = d * b.h_leakage_factor
@@ -771,6 +870,63 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             X = self.fixed_charge[m]
             return cct, cco, sqrt(X**2 + 4 * cct * cco)
 
+        if has_nid:
+
+            @self.Expression(
+                time,
+                xdom,
+                self.channel_set,
+                self.ion_set,
+                doc="ln of the solution single-ion activity coefficient (Pitzer)",
+            )
+            def ln_gamma_solution(b, t, x, ch, j):
+                props = cvs[ch].properties[t, x]
+                mol = {
+                    k: props.molality_phase_comp["Liq", k] / (pyunits.mol / pyunits.kg)
+                    for k in _IONS
+                }
+                return pitzer.ln_gamma(mol, props.temperature / pyunits.K)[j]
+
+        def _activity_sums(t, x, m, ch):
+            act = {
+                k: conc(ch, t, x, k) * exp(self.ln_gamma_solution[t, x, ch, k])
+                for k in _IONS
+            }
+            return (
+                sum(act[k] for k in counter_ions(m)),
+                sum(act[k] for k in co_ions(m)),
+            )
+
+        if has_nid:
+
+            @self.Constraint(
+                time,
+                xdom,
+                self.face_set,
+                doc="Donnan-Manning equilibrium (Kitto & Kamcev 2022 Eqs 16, "
+                "17, 19, 20, 1:1, xi >= 1) in the co-ion ratio r = C_co^m / X: "
+                "r (1/xi + r) exp(-1/(1 + 2 xi r)) = a_ct a_co / X^2",
+            )
+            def eq_donnan_manning(b, t, x, m, ch):
+                xi = b.manning_parameter[m]
+                r = b.donnan_coion_ratio[t, x, m, ch]
+                act_ct, act_co = _activity_sums(t, x, m, ch)
+                X = b.fixed_charge[m]
+                return r * (1 / xi + r) * exp(-1 / (1 + 2 * xi * r)) == (
+                    act_ct * act_co / X**2
+                )
+
+        elif has_mcd:
+
+            @self.Constraint(
+                time, xdom, self.face_set, doc="Ideal-Donnan co-ion ratio r"
+            )
+            def eq_donnan_ratio(b, t, x, m, ch):
+                cct, cco, root = _donnan(t, x, m, ch)
+                return b.donnan_coion_ratio[t, x, m, ch] * 2 * b.fixed_charge[m] == (
+                    root - b.fixed_charge[m]
+                )
+
         @self.Expression(
             time,
             xdom,
@@ -779,10 +935,19 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             doc="Membrane-phase concentration at a face (ideal Donnan, 1:1 ions)",
         )
         def conc_membrane(b, t, x, m, ch, j):
+            X = b.fixed_charge[m]
+            if has_nid:
+                # Donnan-Manning: counter-ions X (1 + r), co-ions X r, each
+                # split in proportion to its solution activity c_k gamma_k
+                act_ct, act_co = _activity_sums(t, x, m, ch)
+                r = b.donnan_coion_ratio[t, x, m, ch]
+                a_j = conc(ch, t, x, j) * exp(b.ln_gamma_solution[t, x, ch, j])
+                if j in counter_ions(m):
+                    return X * (1 + r) * a_j / (act_ct + c_tiny)
+                return X * r * a_j / (act_co + c_tiny)
             # Counter-ions C_j lambda, co-ions C_j / lambda, with
             # lambda = (X + root) / (2 C_ct) from membrane electroneutrality.
             cct, cco, root = _donnan(t, x, m, ch)
-            X = b.fixed_charge[m]
             if j in counter_ions(m):
                 return 0.5 * (X + root) * conc(ch, t, x, j) / (cct + c_tiny)
             return 2 * cct / (X + root) * conc(ch, t, x, j) * cco / (cco + c_tiny)
@@ -795,6 +960,11 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         def donnan_log_partition(b, t, x, m, ch):
             cct, cco, root = _donnan(t, x, m, ch)
+            if has_nid:
+                return log(
+                    b.fixed_charge[m] * (1 + b.donnan_coion_ratio[t, x, m, ch])
+                    / (cct + c_tiny)
+                )
             return log((b.fixed_charge[m] + root) / (2 * (cct + c_tiny)))
 
         @self.Expression(
@@ -1069,7 +1239,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 ch_ = conc(ch, t, x, "H_+") / c0
                 coh = conc(ch, t, x, "OH_-") / c0
                 return ch_ + coh == sqrt(
-                    (ch_ - coh) ** 2 + 4 * b.water_ionization_constant / c0**2
+                    (ch_ - coh) ** 2 + 4 * b.kw[t, x] / c0**2
                 )
 
         # ---------------- mass transfer into the control volumes ----------------
@@ -1147,16 +1317,14 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         # water-ionization H+ and OH- (C = sqrt(K_w) each), so
         # R_tr = 2l / kappa_tr, kappa_tr = F^2/(RT) (D_H + D_OH) sqrt(K_w).
         # Written here inside the RT/F^2 bracket of Eq 28 as 2l/(D sqrt(K_w)).
-        transition = (
-            self.bpm_transition_thickness
-            / (
+        def transition(t, x):
+            if not has_tr:
+                return 0 * pyunits.m**2 * pyunits.s / pyunits.mol
+            return self.bpm_transition_thickness / (
                 (self.diffusivity_solution["H_+"] + self.diffusivity_solution["OH_-"])
-                * sqrt(self.water_ionization_constant / _C0**2)
+                * sqrt(self.kw[t, x] / _C0**2)
                 * _C0
             )
-            if has_tr
-            else 0 * pyunits.m**2 * pyunits.s / pyunits.mol
-        )
 
         @self.Expression(
             time, xdom, doc="BPM areal resistance (Ledingham 2024 Eq 28 + transition)"
@@ -1171,7 +1339,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                     / (b.diffusivity_membrane[t, x, "AEL", "OH_-"] * b.fixed_charge["AEL"])
                     + b.membrane_thickness["CEL"]
                     / (b.diffusivity_membrane[t, x, "CEL", "H_+"] * b.fixed_charge["CEL"])
-                    + transition / b.diffusivity_temperature_factor[t, x]
+                    + transition(t, x) / b.diffusivity_temperature_factor[t, x]
                 ),
                 to_units=pyunits.ohm * pyunits.m**2,
             )
@@ -1326,7 +1494,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                     conc("acid", t, x, "H_+") * conc("base", t, x, "OH_-")
                     + 1e-30 * pyunits.mol**2 / pyunits.m**6
                 )
-                / b.water_ionization_constant
+                / b.kw[t, x]
             )
 
         @self.Expression(
@@ -1558,6 +1726,33 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 outlvl=outlvl, optarg=optarg, solver=solver, hold_state=True
             )
         init_log.info_high("Control volumes initialized")
+
+        # Donnan co-ion ratios: solve the scalar face equilibria directly
+        if hasattr(self, "donnan_coion_ratio"):
+            nid = self.config.has_nonideal_donnan
+            for (t, x, m, ch), v in self.donnan_coion_ratio.items():
+                X = value(self.fixed_charge[m])
+                ions = [j for j in _IONS]
+                cc = {j: value(getattr(self, ch).properties[t, x]
+                               .conc_mol_phase_comp["Liq", j]) for j in ions}
+                if nid:
+                    g = {j: math.exp(value(self.ln_gamma_solution[t, x, ch, j]))
+                         for j in ions}
+                else:
+                    g = {j: 1.0 for j in ions}
+                cations = sum(cc[j] * g[j] for j in _CATIONS)
+                anions = sum(cc[j] * g[j] for j in _ANIONS)
+                rhs = cations * anions / X**2
+                if nid:
+                    xi = value(self.manning_parameter[m])
+                    lo, hi = 0.0, 10.0
+                    for _ in range(100):
+                        r = 0.5 * (lo + hi)
+                        f = r * (1 / xi + r) * math.exp(-1 / (1 + 2 * xi * r))
+                        lo, hi = (r, hi) if f < rhs else (lo, r)
+                else:
+                    r = 0.5 * (math.sqrt(1 + 4 * rhs) - 1)
+                v.set_value(r)
 
         # Internal field from the ohmic estimate psi = i l F / (RT kappa_mean)
         F = value(Constants.faraday_constant)
