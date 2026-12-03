@@ -163,7 +163,7 @@ With a hold-up, the same tank concentrations need less leakage, so $\xi$ was ref
 | 10, 0.4 L | 9 % / 3 % | 0.20 V | 1.05 V | | | −0.92 / +0.32 / +0.60 | 29.8 |
 | **8, 0.3 L** | **7 % / 3 %** | **0.20 V** | 1.08 V | 854 / 1263 / 1512 / 1687 | 1000 / 1541 / 1829 / 1985 | −0.94 / +0.34 / +0.61 | 30.2 |
 
-**Adopted calibration of the updated model:** $\varepsilon_r = 45$ (AEM/CEM), $\xi_{\mathrm{H^+}} = 8$, $f = 0.10$, $V_h = 0.3$ L, 30 V supply limit:
+**Adopted calibration of the updated model** (revised in Section 3.3: the heat fraction should be 0.25): $\varepsilon_r = 45$ (AEM/CEM), $\xi_{\mathrm{H^+}} = 8$, $f = 0.10$, $V_h = 0.3$ L, 30 V supply limit:
 
 ```bash
 python lugo_batch.py --model updated --leak 8 --heat-fraction 0.10 --holdup 0.3 --v-max 30
@@ -177,7 +177,26 @@ $V_{applied}$ is then 17.9 V at 15 min and 16.8 / 15.9 / 15.4 / 15.0 V at 45 / 9
 - $V_{cell}$ falls from 9.0 V at 45 min to 6.8 V at 180 min, while the experiment stays flat at 8.7 V. $V_{applied}$ matches only because $V_m$ rises from 3.8 to 4.2 V. The split between $V_{cell}$ and $V_m$ in Lugo's Fig 3a depends on how Lugo defines them, which the paper doesn't fully state, so this gap may be one of definition.
 - The volume changes get worse with the hold-up and the lower $\xi$ (salt −0.94 L against −0.52 L measured; acid +0.34 L against −0.02 L). Less HCl leaks back with its hydration water. The hydration numbers (Culcasi 2020, Na⁺ 6, Cl⁻ 8) were kept from the replica and are the natural next parameter for the volumes.
 
-### 3.3 Remaining simplifications
+### 3.3 Check against the setup paper (Lugo et al. 2025)
+
+The setup paper (Lugo et al. 2025, *Desalination* 615, 119290, with its SI, now in the Zotero library) reports the bench system used for these experiments. Three points bear on the calibration of Section 3.2:
+
+1. **The liquid does heat to about 35–40 °C.** SI Figs D1–D2 give the acid and base tank temperatures for six runs at 400–600 A m⁻². At 600 A m⁻² with 5 triplets they rise by 15–18 °C in 180 min, to 35.6–41.2 °C; the text gives "~23 °C to ~39 °C". None of the six runs matches the Lugo 2026 conditions exactly (3.76 M NaCl, 11.7 cm s⁻¹); the closest are 3.0 M NaCl at 10 and 16 cm s⁻¹ (+15 and +18 °C). So $f = 0.10$ (24 → 30 °C) is too cool, and $f \approx 0.20$–0.25 is consistent with the measurements. With $\xi = 8$ and 0.3 L hold-up:
+
+   | $f$ | $T_{180}$ (°C) | Acid / base MARD | $V_{applied}$ MAD | $V_{applied}$ 45 → 180 min |
+   |---|---|---|---|---|
+   | 0.10 | 30.2 | 7 % / 3 % | 0.20 V | 16.8 → 15.0 |
+   | 0.20 | 35.5 | 7 % / 3 % | 0.38 V | 16.5 → 14.4 |
+   | 0.25 | 38.0 | 7 % / 3 % | 0.58 V | 16.3 → 14.1 |
+
+   The concentrations are insensitive to $f$; only the voltage changes. The low $f$ of Section 3.2 was therefore compensating a voltage error elsewhere, not describing the heat balance. $f = 0.25$ should be used.
+
+2. **The measured $V_{cell}$ is not Lugo's model $V_{cell}$.** It is measured with platinum wires placed between each electrode-rinse spacer and the adjacent end CEM (Lugo 2025 §3.3). It therefore spans all triplets and both end CEMs, ohmic drops *and* membrane potentials (including the BPM water-splitting potential), and excludes only the electrode compartments. The model's $V_{cell} = R_{cell} i + V_t$ instead includes the ERS ohmic drop and excludes $V_m$. In model terms the measured quantity is $V_{cell} - V_t - 2R_{ERS}\,i + V_m$, which for the $f = 0.10$ run is 12.2 V at 45 min and 10.4 V at 180 min, against the measured 8.8 and 8.7 V. Conversely, the measured $V_{applied} - V_{cell}$ (electrodes and rinse compartments) is 7.6 V falling to 6.2 V, while the model puts only about 4.6 V there ($V_{el} = 4$ V plus the ERS). So the model's $V_{applied}$ agrees with the experiment for the wrong reason: the triplets take about 2–3.5 V too much and the electrode compartments about 2–3 V too little. Lugo 2025 states that the cell voltage excludes the membrane potentials; with this wire placement it can't exclude the BPM potential.
+3. **No loop hold-up volume is given.** Tanks of 2 / 1 / 1 L (rinse 2.5 L), 40 mL titration samples, data every 45 min. The tank volumes at $t = 0$ in SI Fig C1–C2 are 1.0–1.26 L for nominal 1 L tanks. The 0.3 L hold-up of Section 3.2 is neither confirmed nor ruled out.
+
+Consequences for the next calibration: set $f = 0.25$, compare the model to the measured $V_{cell}$ through the wire-to-wire quantity above, and treat the electrode-compartment voltage (now $V_{el} = 4$ V) as the term that has to absorb $V_{applied} - V_{cell}$ (6–7.6 V measured). The triplet voltage is then too high, which points at the IEM and BPM resistances (e.g. $\varepsilon_r$, the BPM transition thickness calibrated to Lugo Fig 3b) rather than at the heat balance.
+
+### 3.4 Remaining simplifications
 
 - Concentration polarization enters only through the DBL resistance. The Donnan equilibria use bulk, not membrane-surface, concentrations.
 - Ideal solutions: activity coefficients = 1, osmotic coefficient φ = 1, and the McCleskey conductivity over-predicts concentrated NaCl by about 30 %.

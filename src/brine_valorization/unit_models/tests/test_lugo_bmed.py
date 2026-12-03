@@ -303,3 +303,17 @@ def test_temperature_dependent_diffusivity():
     assert f == pytest.approx(313.15 / 298.15 * 0.8904 / 0.6527, rel=2e-3)
     off = build(MID, finite_elements=1, has_temperature_dependence=False)
     assert value(off.fs.unit.diffusivity_temperature_factor[0, x]) == 1
+
+
+@pytest.mark.unit
+def test_documentation_code_refs_current():
+    """The line references in lugo_bmed_documentation.md match the code;
+    regenerate with documentation/update_code_refs.py."""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "documentation" / "update_code_refs.py"
+    spec = importlib.util.spec_from_file_location("update_code_refs", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.render(mod.DOC.read_text()) == mod.DOC.read_text()
