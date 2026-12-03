@@ -473,3 +473,47 @@ Benchmark (same protocol as Section 3.7), against the adopted model:
 - **Verdict:** thermodynamically more consistent at no cost, but it does not change the fit.
 
 **Adopted** with $V_{el}$ = 6.3 V. `has_activity_potentials` defaults to None, which follows `has_nonideal_donnan`. The regenerated calibrated batch gives acid / base MARD 13 % / 4.8 %, $V_{applied}$ MAD 0.10 V and $V_{stack}$ MAD 0.32 V. The `adopted_*.png` figures show this run.
+
+### 3.9 Water transport: investigation (no change adopted)
+
+Measured volume changes over 180 min (Lugo 2026 SI Fig C1): salt −0.52, acid −0.02, base +0.60 L. The adopted model gives −1.03 / +0.46 / +0.57 L. The base is right, so the error is across the AEM.
+
+**Flux budget.** Each membrane passes $N_{Tr}\,i\,A\,t$ = 6.96 mol of charge over the run. At the ≈90-min state, per mole of charge, the AEM moves 3.18 mol of water salt → acid:
+- Cl⁻ electro-osmosis carries 4.17 (Cl⁻ carries 52 % of the AEM current, with $n_h$ = 8).
+- Returning H⁺ carries back 0.49 (H⁺ carries 49 % of the current, with $n_h$ = 1).
+- Osmosis carries back 0.55.
+
+Net, the acid gains 2.34 mol of water per mole of charge.
+
+**Single-parameter changes** (full calibrated batch):
+
+| $n_h$ Na⁺ / Cl⁻ / H⁺ / OH⁻ | AEM $\xi_M$ | Acid / base MARD | ΔV salt / acid / base (L) | Acid moles at 180 min (mol) |
+|---|---|---|---|---|
+| 6 / 8 / 1 / 1 (adopted) | 2 | 13 % / 4.8 % | −1.03 / +0.46 / +0.57 | 3.25 |
+| 6 / 4 / 1 / 1 | 2 | 22 % / 5.8 % | −0.72 / +0.19 / +0.53 | |
+| 6 / 8 / 4 / 1 | 2 | 18 % / 7.4 % | −0.93 / +0.26 / +0.67 | |
+| 6 / 6 / 2.5 / 1 | 2 | 20 % / 6.7 % | −0.82 / +0.22 / +0.60 | |
+| 6 / 3.3 / 1 / 1 | 2 | 23 % / 6.0 % | −0.67 / +0.14 / +0.53 | 2.93 |
+| 6 / 3.3 / 1 / 1 | 3 | 20 % / 6.9 % | −0.65 / +0.13 / +0.52 | 2.83 |
+| 6 / 3.3 / 1 / 1 | 4 | 18 % / 7.7 % | −0.64 / +0.13 / +0.52 | 2.77 |
+| experiment | | | −0.52 / −0.02 / +0.60 | 2.28 |
+
+Acid moles are $c\,(V_{tank} + V_h)$. For the base: 3.72 mol measured, 3.50 mol in the adopted model.
+
+**Findings.**
+1. **The acid fit relies on a compensating error.** The model makes about 43 % more acid, in moles, than the experiment: acid current efficiency 0.47 vs 0.33. The base is 0.50 vs 0.53. The excess acid is diluted by the excess water, so its concentration looks right. Every change that removes water from the acid raises its concentration, so the acid MARD worsens from 13 % to 18–23 %.
+2. **The volumes improve** with less Cl⁻ drag or more H⁺ drag. Neither reaches the measured acid volume within the ranges tried.
+3. **$\xi_M$ is a weak lever.** Raising $\xi_M$ from 2 to 4, beyond the 1.8–2.5 that Kamcev et al. (2018, Table 2) fitted for commercial membranes, cuts the acid moles by only 6 %. The mechanistic leakage is short by about 25 % in moles once the water is corrected.
+
+**Literature for the hydration numbers.**
+- Culcasi 2020 takes $n_h$ = 6 (Na⁺) and 8 (Cl⁻) from Han et al. and 1 for H⁺ and OH⁻.
+- Fidaleo & Moresi (2005, *J. Membr. Sci.* 260, 90) fitted an electro-osmotic water transport number of $t_W$ = 9.31 ± 0.07 mol F⁻¹ for an AEM + CEM pair (Neosepta, NaCl up to about 0.8 M), against 14 for 6 + 8. With Na⁺ at 6, that would imply Cl⁻ ≈ 3.3.
+- Lugo et al. (2025) state that leaking protons carry "0.5 to 2 mol of H₂O per mole of H⁺" (their ref. 68), and attribute the acid volume loss to proton leakage and to the osmotic pressure difference.
+
+**Open measurement question.** Lugo 2025 takes 40 mL samples from the acid and base, and "Samples and data were taken and recorded every 45 min". The main text and SI do not say whether the samples were returned. If they were not, up to 0.12 L per tank is missing from the measured volume changes. The model's acid excess would then be about 0.35 L rather than 0.47 L, and the acid-mole gap would shrink by about 0.13 mol. The model does not remove samples.
+
+**Options.**
+- (a) Keep the adopted model: good concentrations, but the volumes are off, through partly compensating errors.
+- (b) Lower $n_{h,\mathrm{Cl^-}}$ (Fidaleo) and raise $n_{h,\mathrm{H^+}}$ to 2 (Lugo 2025), and restore a fitted leakage factor ($\xi_{\mathrm{H^+}}$ of about 1.5–2 on top of Donnan–Manning) to recover the acid concentrations.
+- (c) Look for the missing leakage mechanism first.
+- In all cases, resolve the sampling question with the authors if possible.
