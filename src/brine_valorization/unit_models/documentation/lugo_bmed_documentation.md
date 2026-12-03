@@ -178,7 +178,7 @@ $$
 
 *Code:* [`_eta_water`](../lugo_bmed.py#L777-L779) (lugo_bmed.py L777–779)
 
-*Source:* Laliberté 2009, Eq 6 (pure-water viscosity). Not re-checked: the Zotero item holds data files only, no PDF.
+*Source:* Laliberté 2009, Eq 6 (pure-water viscosity, p 1726); checked against the PDF.
 
 Diffusivity factor (Stokes–Einstein), viscosity factor and ERS conductivity factor:
 
@@ -926,7 +926,7 @@ $$
 
 *Source:* our implementation (no literature equation): lumped heat balance; the heat fraction $f$ is calibrated (Section 8).
 
-   Here $I(V_{cell} - V_t) = I^2 R_{cell}$ is the ohmic heat of the stack main circuit (Peng et al. 2024, App. D), capped at the supply's 30 V because the nearly ion-free acid and base give $V \sim 10^5$ V on the first step. $c_{p,s}$ comes from Laliberté (2009) Eqs 9–12, and $m_s$ is the tank mass. $f$ is the fraction of the heat that stays in the liquid; heat loss from the tanks is a flowsheet matter, so $f$ lumps it.
+   Here $I(V_{cell} - V_t) = I^2 R_{cell}$ is the ohmic heat of the stack main circuit (Peng et al. 2024, App. D), capped at the supply's 30 V because the nearly ion-free acid and base give $V \sim 10^5$ V on the first step. $c_{p,s}$ comes from Laliberté (2009) Eqs 9–12 with the water heat capacities of its Table 1 (checked against the PDF); the solute coefficients $a_1$–$a_6$ are not printed in the paper and come from its SI spreadsheets. The paper's fit ranges (Tables 37, 84 and 96) cover the batch for NaCl ($w \le 0.261$) and NaOH ($w \le 0.303$); for HCl the heat-capacity data end at $w$ = 0.065 (about 1.9 M), which the acid reaches at 180 min. $m_s$ is the tank mass. $f$ is the fraction of the heat that stays in the liquid; heat loss from the tanks is a flowsheet matter, so $f$ lumps it.
 
 **Loop hold-up** (`holdup`, $V_h$ per loop). The liquid outside the tank (stack channels, tubing, pumps) is added to each tank initially, $V_s(0) = V_{s,0} + V_h$, at the tank composition, and is treated as well mixed with it. Reported tank volumes are $V_s - V_h$.
 
@@ -989,7 +989,7 @@ See `lugo_bmed_updated.md`.
 
 ## 10. References
 
-Each equation in Section 5 and Sections 7–8 is followed by a *Source:* line giving the reference and its equation number. Equation numbers were checked against the PDFs in the project Zotero library, except Laliberté (2009), for which the library holds only data files. "Lugo ref. [n]" is the reference number in Lugo et al. (2026).
+Each equation in Section 5 and Sections 7–8 is followed by a *Source:* line giving the reference and its equation number. Equation numbers were checked against the PDFs in the project Zotero library. "Lugo ref. [n]" is the reference number in Lugo et al. (2026).
 
 - **Lugo 2026**: A. Lugo et al., Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modelling and validation, *J. Membr. Sci.* 742 (2026) 125113. doi:10.1016/j.memsci.2025.125113
 - **Culcasi 2020**: A. Culcasi et al., On the modelling of an acid/base flow battery, *Appl. Energy* 277 (2020) 115576. doi:10.1016/j.apenergy.2020.115576 (Lugo ref. [21])

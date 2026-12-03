@@ -113,8 +113,7 @@ SRC = {
     "5.1": "our closure (equations doc, decision D11): volume additivity of water and dry polymer; "
            "Lugo 2026 Table 1 gives IEC and water content but no polymer density.",
     "5.2": "our closure (D11): Lugo 2026 Table 1 IEC per dry mass, expressed per volume of sorbed water.",
-    "5.2a": "Laliberté 2009, Eq 6 (pure-water viscosity). Not re-checked: the Zotero item holds "
-            "data files only, no PDF.",
+    "5.2a": "Laliberté 2009, Eq 6 (pure-water viscosity, p 1726); checked against the PDF.",
     "5.3": "Stokes–Einstein scaling $D \\propto T/\\eta_w$ (Lugo 2026 §2.2.1 corrects diffusivities "
            "for temperature but prints no equation).",
     "5.4": f"{OURS}: kinematic viscosity scaled with $\\eta_w$ at constant density.",
