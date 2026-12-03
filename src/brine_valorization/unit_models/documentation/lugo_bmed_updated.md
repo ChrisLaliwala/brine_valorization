@@ -14,7 +14,9 @@ The equations of the replica are written out in `lugo_bmed_documentation.md` (Se
 | Current through an IEM | Migration carries $i$; diffusion adds an unbalanced current | $F\sum_j z_j J_j = i$ is a constraint |
 | Ion conservation across an IEM | No (`channel_face`) | Yes: one flux per ion per membrane |
 | Channel electroneutrality | Drifts (tanks reach +759 / −442 mol m⁻³ net charge) | Kept: $\le 10^{-11}$ mol m⁻³ over the batch |
-| Donnan | Lugo Eq 3 on the counter-ion sum, split by bulk share (Eqs 5.11–5.12) | Ideal 1:1 Donnan from $C_{ct}C_{co}$, exact for the four monovalent ions |
+| Donnan | Lugo Eq 3 on the counter-ion sum, split by bulk share (Eqs 5.11–5.12) | Donnan–Manning (Kitto & Kamcev 2022) with Pitzer solution activities; ideal 1:1 Donnan as an option |
+| Co-ion diffusivity in the AEM/CEM | Counter-ion factor $\exp(-Oz^2)$ (Eq 5.6) | Manning–Meares (Kamcev et al. 2018 Eq 17); $\exp(-Oz^2)$ as an option |
+| H⁺ leakage factor $\xi_{\mathrm{H^+}}$ | Fitted (Lugo: 20) | 1: leakage predicted (Section 3.7) |
 | IEM voltage | $R_m i$ (Eq 5.40) + $(2\alpha-1)(RT/F)\ln(C_2/C_1)$ (Eq 5.53) | Donnan potentials + internal drop $(RT/F)\psi$ |
 | Permselectivity $\alpha$ | Input | Not used: selectivity follows from Donnan and the fluxes |
 | BPM salt leakage | Option `culcasi`: different Na⁺/Cl⁻ per layer | One flux per ion (`selectivity` or `fixed` split) |
@@ -26,7 +28,35 @@ The equations of the replica are written out in `lugo_bmed_documentation.md` (Se
 
 ### 2.1 Donnan equilibrium
 
-At each membrane face, with bulk counter-ion and co-ion sums $C_{ct}$ and $C_{co}$ and fixed charge $X$:
+Two forms are available. The default is **Donnan–Manning** (`has_nonideal_donnan=True`); ideal Donnan is kept as the option `has_nonideal_donnan=False`. All four ions are monovalent.
+
+**Donnan–Manning (default).** The co-ion ratio $r = C^m_{co}/X$ at each face solves the non-ideal Donnan condition (Kitto & Kamcev 2022, Eq 16) with Manning's membrane activity coefficients for a 1:1 electrolyte and $\xi_M \ge 1$ (Eqs 17, 19, 20, written with $X/C^m_{co} = 1/r$):
+
+$$
+f_u = \frac{1/\xi_M + r}{1 + r}, \qquad
+\ln\gamma^m_{ct} = \ln f_u - \frac{1}{2(1 + 2\xi_M r)}, \qquad
+\ln\gamma^m_{co} = -\frac{1}{2(1 + 2\xi_M r)}
+$$
+
+Multiplying out $\gamma^m_{ct}\gamma^m_{co}C^m_{ct}C^m_{co} = a_{ct}a_{co}$, with $C^m_{ct} = X(1+r)$ and $C^m_{co} = Xr$, gives the equation the model solves, in log form:
+
+$$
+\ln r + \ln\!\left(\frac{1}{\xi_M} + r\right) - \frac{1}{1 + 2\xi_M r} = \ln\frac{a_{ct}\,a_{co}}{X^2},
+\qquad a_{ct} = \sum_{ct} \gamma_k C_k,\quad a_{co} = \sum_{co} \gamma_k C_k
+$$
+
+The membrane concentrations follow from electroneutrality, split among the ions of each sign in proportion to their solution activities:
+
+$$
+C^m_j = X(1 + r)\,\frac{\gamma_j C_j}{a_{ct}} \ \ (\text{counter-ions}), \qquad
+C^m_j = X r\,\frac{\gamma_j C_j}{a_{co}} \ \ (\text{co-ions})
+$$
+
+- $\xi_M = 2$ for all monopolar and BPM layers (`manning_parameter`, fixed). This is the "rough first approximation for commercial IEMs" of Kitto & Kamcev (2022); Kamcev et al. (2018, Table 2) fitted 1.8–2.5 for three commercial membranes. It is not fitted here.
+- $\gamma_k$ are Pitzer single-ion activity coefficients of the channel solution (Harvie–Møller–Weare form), computed by `pitzer.py` from the channel molalities and temperature. The parameters are those of PHREEQC `pitzer.dat` (Appelo, Parkhurst & Post 2014; NaCl from Appelo 2015), as used by Reaktoro, and agree with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`). They are variables, `ln_gamma_solution[t,x,ch,j]`, set by `eq_ln_gamma_solution`; written as an Expression, the Pitzer tree makes the model about 20× larger.
+- The Donnan potential uses the counter-ion concentration partition, $\ln\lambda = \ln[X(1+r)/C_{ct}]$ (`donnan_log_partition`). Its activity form is step 3 of Section 3.6.
+
+**Ideal Donnan (option).** With bulk counter-ion and co-ion sums $C_{ct}$ and $C_{co}$:
 
 $$
 \lambda = \frac{X + \sqrt{X^2 + 4 C_{ct} C_{co}}}{2 C_{ct}}, \qquad
@@ -34,9 +64,23 @@ C^m_j = C_j\,\lambda \ \ (\text{counter-ions}), \qquad
 C^m_j = C_j/\lambda \ \ (\text{co-ions})
 $$
 
-This is ideal Donnan equilibrium for monovalent ions. All counter-ions share one partition coefficient, so splitting in proportion to the bulk is exact. Membrane electroneutrality, $\sum C^m_{ct} - \sum C^m_{co} = X$, holds by construction. With a neutral bulk, $C_{ct} = C_{co}$, and it reduces to Lugo Eq 3. The Donnan potential at a face is $\phi_m - \phi_b = -(RT/F)\ln\lambda_c$, with $\lambda_c = \lambda$ for the CEM and $1/\lambda$ for the AEM.
+All counter-ions share one partition coefficient, so splitting in proportion to the bulk is exact. Membrane electroneutrality, $\sum C^m_{ct} - \sum C^m_{co} = X$, holds by construction. With a neutral bulk, $C_{ct} = C_{co}$, and it reduces to Lugo Eq 3. It is not a limit of the Donnan–Manning equation ($\xi_M \to \infty$ gives $r^2$, not $r(1+r)$), so the initialization reaches it through the continuation parameter of Section 2.5 instead.
 
-Code: `conc_membrane[t,x,m,ch,j]`, `donnan_log_partition[t,x,m,ch]` ($\ln\lambda$).
+In both forms the Donnan potential at a face is $\phi_m - \phi_b = -(RT/F)\ln\lambda_c$, with $\lambda_c = \lambda$ for the CEM and $1/\lambda$ for the AEM.
+
+Code: `donnan_log_coion_ratio[t,x,m,ch]` ($\ln r$), `eq_donnan_manning`, `conc_membrane[t,x,m,ch,j]`, `donnan_log_partition[t,x,m,ch]` ($\ln\lambda$).
+
+### 2.1a Membrane diffusivities
+
+Mackie–Meares as in the replica (Eqs 5.6–5.7), $D^m_j = D_j f_T\,[\phi_w/(2-\phi_w)]^2\,e_j$, with the electrostatic factor $e_j$:
+
+- counter-ions: $e_j = \exp(-O z_j^2)$ (Fan et al. 2022, Eq 3a), as in the replica;
+- co-ions in the AEM/CEM (default, `has_manning_coion_diffusivity=True`): Manning–Meares (Kamcev et al. 2018, Eqs 13 and 17), $e_j = 1 - A(1;\,X/\xi_M)/3$ with
+  $$A = \sum_{(m_1,m_2)\neq(0,0)}\left[\pi(m_1^2+m_2^2) + 1 + 2\xi_M r\right]^{-2},$$
+  evaluated at the mean $r$ of the two faces (15 lattice shells summed exactly plus a tail term, `_manning_A`). $e_j \approx 0.87$ against $\exp(-O) = 0.44$ for the AEM;
+- co-ions in the BPM layers, and all co-ions with `has_manning_coion_diffusivity=False`: $\exp(-O z_j^2)$.
+
+$\xi_{\mathrm{H^+}}$ (`h_leakage_factor`) still multiplies $D^m_{\mathrm{H^+}}$ in the AEM; its default is 1.
 
 ### 2.2 Ion flux: constant-field Nernst–Planck
 
@@ -87,11 +131,11 @@ $$
 
 ### 2.4 Unchanged
 
-Membrane structure and Mackie–Meares diffusivities with $\xi_{\mathrm{H^+}}$ on H⁺ in the AEM (Eqs 5.1–5.7), solution properties (Eqs 5.8–5.10), temperature factors (Eqs 5.3–5.5), osmotic permeability and water fluxes (Eqs 5.19–5.20, with the single-valued ion flux), the BPM model (Strathmann limiting current, salt leakage and water splitting, Eqs 5.21–5.29, without the `culcasi` split), channel balances and recombination (Eqs 5.30–5.36), the BPM, solution, end-membrane, ERS and DBL resistances (Eqs 5.41–5.50; the DBL uses the counter-ion current share of the Goldman flux as $t^{mem}_{ct}$), $E_{BPM}$ (Eq 5.54), and the parameter values, including $\varepsilon_r = 45$ (AEM/CEM) and $2l = 6.7$ nm. $V_t = 0.3$ V is still an unexplained additive term carried over from Lugo, kept so that the results stay comparable.
+Membrane structure (Eqs 5.1–5.5), solution properties (Eqs 5.8–5.10), temperature factors (Eqs 5.3–5.5), osmotic permeability and water fluxes (Eqs 5.19–5.20, with the single-valued ion flux), the BPM model (Strathmann limiting current, salt leakage and water splitting, Eqs 5.21–5.29, without the `culcasi` split), channel balances and recombination (Eqs 5.30–5.36), the BPM, solution, end-membrane, ERS and DBL resistances (Eqs 5.41–5.50; the DBL uses the counter-ion current share of the Goldman flux as $t^{mem}_{ct}$), $E_{BPM}$ (Eq 5.54), and the remaining parameter values. Parameters recalibrated in Section 3.4 and now the defaults: $\varepsilon_r$ = 47 / 57 / 60 (AEM / CEM / BPM layers), $2l$ = 4.5 nm, $V_{el}$ = 6.2 V, $V_t$ = 0 (Lugo's 0.3 V can be restored for comparison), $\delta_{ERS} = 2\delta$.
 
 ### 2.5 Degrees of freedom and initialization
 
-The new `membrane_field` variables are matched one-to-one by `eq_membrane_current`, so the inputs are the same as the replica's (minus permselectivity). `initialize_build` sets $\psi$ from the ohmic estimate $i\ell F/(RT\bar\kappa)$ before the two-stage solve. The batch start, with nearly ion-free acid and base, solves directly. With `has_nonideal_donnan` the two stages are solved with ideal Donnan and ideal solution activities, followed by a continuation to Donnan–Manning and a final solve with Pitzer activities (Section 3.7).
+The new `membrane_field` variables are matched one-to-one by `eq_membrane_current`, so the inputs are the same as the replica's (minus permselectivity). `initialize_build` sets $\psi$ from the ohmic estimate $i\ell F/(RT\bar\kappa)$ before the two-stage solve. The batch start, with nearly ion-free acid and base, solves directly. With Donnan–Manning the direct solve fails from that start, so `initialize_build` solves both stages with ideal Donnan and ideal activities (`ln_gamma_solution` fixed at 0, continuation parameter `donnan_manning_homotopy` $\lambda = 0$, which turns `eq_donnan_manning` into $\ln r + \ln(1+r) = \ln(C_{ct}C_{co}/X^2)$). It then steps $\lambda$ to 1, halving the step after a failed solve, and finally switches on the Pitzer activities (Section 3.7).
 
 ---
 
@@ -407,3 +451,5 @@ Deviation from the experiment (Lugo SI Table A1):
 |---|---|---|---|---|
 | acid H⁺ | +28 % | +11 % | +10 % | +4 % |
 | base OH⁻ | +3 % | −5 % | −7 % | −4 % |
+
+**The 45-min acid gap is not the hold-up.** The hold-up dilutes both product tanks equally, and with it the base is within 3 % at 45 min while the acid is 28 % high. The gap is specific to the acid. Over 0–45 min the experiment makes about 24 % less acid than base; the model makes about 6 % less. In Donnan–Manning the AEM's H⁺ uptake, and so the leakage, rises steeply with the acid concentration: too little leakage while the acid is dilute, about right later (hence the better late-time slope). The experiment implies a leakage that depends less on the acid concentration. Lugo's model has the same pattern (acid +43 %, base +4 % at 45 min). Either both formulations miss a mechanism that acts at low acid concentration, or the first acid measurement is low (for example the acid tank's starting volume). One experiment cannot tell these apart. It is a model-form limitation, not an error: charge and ions are conserved (tank net charge ≤ 5×10⁻¹² mol m⁻³ over the batch) and the Donnan–Manning equilibrium holds at every face (`tests/`). Deswelling (step 4) is the candidate that would weaken the concentration dependence.

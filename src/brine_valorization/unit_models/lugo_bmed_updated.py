@@ -9,13 +9,17 @@
 #      F sum z_j J_j = i. Fluxes are single-valued (ions conserved), carry
 #      exactly the current (channels stay electroneutral), and include the
 #      diffusion potential.
-#   2. Ideal multi-ion Donnan equilibrium, C^m_j = C_j lambda^(+-1), from the
-#      product of the bulk counter-ion and co-ion sums.
-#   3. The IEM voltage is the sum of the two Donnan potentials and the
+#   2. Donnan-Manning equilibrium (Kitto & Kamcev 2022) with Pitzer solution
+#      activities (pitzer.py); ideal multi-ion Donnan as an option.
+#   3. Manning-Meares co-ion diffusivities in the AEM/CEM (Kamcev et al.
+#      2018), so the H+ leakage through the AEM is predicted (xi_H+ = 1).
+#   4. The IEM voltage is the sum of the two Donnan potentials and the
 #      internal drop, replacing R_m i + (2 alpha - 1) RT/F ln(C2/C1).
-#   4. BPM salt leakage and water fluxes are single-valued.
-# Everything else (properties, BPM, DBL, temperature dependence, parameter
-# values and calibrations) is as in lugo_bmed.py.
+#   5. BPM salt leakage and water fluxes are single-valued.
+#   6. Recalibrated eps_r, BPM transition thickness and electrode voltage
+#      (documentation Section 3.4).
+# Everything else (properties, BPM, DBL, temperature dependence) is as in
+# lugo_bmed.py.
 #################################################################################
 """
 Steady-state 1D BMED stack model, electroneutral update of the Lugo et al.
@@ -560,9 +564,6 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         self.relative_permittivity = Var(
             self.membrane_set,
-            # AEM/CEM: 45, tuned to Lugo Fig 3b (R_AEM, R_CEM at 15 min);
-            # BPM layers: 60 (Fan et al. 2022 fit 51-74; R_BPM is calibrated
-            # through bpm_transition_thickness instead)
             # AEM/CEM: fitted to the manufacturer resistances in 0.1 N NaCl
             # (Lugo et al. 2025 Table 1: 5.1 and 7.5 ohm cm2) with the
             # Donnan and Mackie-Meares equations of this model; BPM layers:
@@ -971,7 +972,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             xdom,
             self.face_set,
             self.ion_set,
-            doc="Membrane-phase concentration at a face (ideal Donnan, 1:1 ions)",
+            doc="Membrane-phase concentration at a face (Donnan-Manning or ideal Donnan, 1:1 ions)",
         )
         def conc_membrane(b, t, x, m, ch, j):
             X = b.fixed_charge[m]
