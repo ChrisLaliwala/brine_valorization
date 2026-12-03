@@ -54,7 +54,7 @@ CAL_LEAK = 8.0
 
 # Ideal Donnan, counter-ion electrostatic factor for co-ions (the model
 # before the non-ideal options were adopted as defaults)
-IDEAL = {"has_nonideal_donnan": False, "has_manning_coion_diffusivity": False}
+IDEAL = {"has_nonideal_donnan": False, "iem_diffusivity_model": "lugo"}
 
 # name -> (LugoBMEDUpdated config, Var overrides, xi_H+)
 VARIANTS = {
@@ -64,12 +64,15 @@ VARIANTS = {
     # mean transition resistance matches the calibration at 25 C
     "kw_t_refit": ({**IDEAL, "has_kw_temperature_dependence": True},
                    {"bpm_transition_thickness": 5.45e-9}, CAL_LEAK),
-    # mechanistic H+ leakage, xi_H+ = 1
-    "nid": ({"has_nonideal_donnan": True, "has_manning_coion_diffusivity": False},
+    # mechanistic H+ leakage, xi_H+ = 1. "mcd" and "nid_mcd" were run, for
+    # the results in lugo_bmed_updated.md Section 3.7, with the earlier
+    # co-ion-only Manning-Meares form; they now use Kamcev Eqs 16-17 for all
+    # ions (iem_diffusivity_model="kamcev", alpha = 0)
+    "nid": ({"has_nonideal_donnan": True, "iem_diffusivity_model": "lugo"},
             {}, 1.0),
-    "mcd": ({"has_nonideal_donnan": False, "has_manning_coion_diffusivity": True},
+    "mcd": ({"has_nonideal_donnan": False, "iem_diffusivity_model": "kamcev"},
             {}, 1.0),
-    "nid_mcd": ({"has_nonideal_donnan": True, "has_manning_coion_diffusivity": True},
+    "nid_mcd": ({"has_nonideal_donnan": True, "iem_diffusivity_model": "kamcev"},
                 {}, 1.0),
     # step 3: solution activities in the Donnan and BPM potentials
     "act": ({"has_activity_potentials": True}, {}, 1.0),

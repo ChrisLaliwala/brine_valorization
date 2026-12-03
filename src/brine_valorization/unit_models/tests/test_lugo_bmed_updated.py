@@ -59,7 +59,7 @@ def solved_mid_ideal():
     """Ideal Donnan with the counter-ion electrostatic factor for co-ions (the
     Donnan-Manning checks are in test_lugo_bmed_options.py)."""
     m = build(MID, finite_elements=2, unit_class=LugoBMEDUpdated,
-              has_nonideal_donnan=False, has_manning_coion_diffusivity=False)
+              has_nonideal_donnan=False, iem_diffusivity_model="lugo")
     m.fs.unit.initialize()
     assert_optimal_termination(get_solver().solve(m))
     return m

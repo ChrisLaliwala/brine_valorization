@@ -473,9 +473,17 @@ if __name__ == "__main__":
                    help="relative permittivity of the CEM only")
     p.add_argument("--v-t", type=float, default=None,
                    help="thermal voltage V_t, V (default: model value, 0.3 V)")
+    p.add_argument("--iem-diffusivity", default=None, choices=["lugo", "kamcev"],
+                   help="updated model: AEM/CEM diffusivity model (default: model default)")
+    p.add_argument("--alpha-aem", type=float, default=None,
+                   help="updated model, kamcev: condensed-counter-ion mobility alpha, AEM")
+    p.add_argument("--alpha-cem", type=float, default=None,
+                   help="updated model, kamcev: condensed-counter-ion mobility alpha, CEM")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
-    replica_switches = {} if a.model == "updated" else dict(
+    replica_switches = ({} if a.iem_diffusivity is None
+                        else {"iem_diffusivity_model": a.iem_diffusivity}) \
+        if a.model == "updated" else dict(
         iem_transport_ions=IEMTransportIons[a.tn_ions],
         bpm_salt_split=BPMSaltSplit[a.bpm_split],
         bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])
@@ -488,6 +496,8 @@ if __name__ == "__main__":
         overrides={k: v for k, v in [("electrode_voltage", a.v_el),
                                      ("thermal_voltage", a.v_t),
                                      ("relative_permittivity[AEM]", a.eps_aem),
-                                     ("relative_permittivity[CEM]", a.eps_cem)]
+                                     ("relative_permittivity[CEM]", a.eps_cem),
+                                     ("condensed_mobility_factor[AEM]", a.alpha_aem),
+                                     ("condensed_mobility_factor[CEM]", a.alpha_cem)]
                    if v is not None},
         **replica_switches)

@@ -319,13 +319,17 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         ),
     )
     CONFIG.declare(
-        "has_manning_coion_diffusivity",
+        "iem_diffusivity_model",
         ConfigValue(
-            default=True,
-            domain=Bool,
-            description="Co-ion diffusivity in the AEM/CEM from Manning-Meares "
-            "(Kamcev et al. 2018 Eq 17) instead of the counter-ion "
-            "electrostatic factor exp(-O z^2)",
+            default="kamcev",
+            domain=In(["lugo", "kamcev"]),
+            description="Ion diffusivities in the AEM and CEM, applied to "
+            "counter-ions and co-ions alike",
+            doc="'lugo': Mackie-Meares tortuosity x exp(-O z^2) (Lugo Eqs 1-2, "
+            "Fan et al. 2022), O set by the relative permittivity. 'kamcev': "
+            "Manning-Meares, Kamcev et al. (2018) Eq 16 (counter-ions, with "
+            "the condensed-counter-ion mobility factor alpha) and Eq 17 "
+            "(co-ions). The BPM layers always use the 'lugo' form.",
         ),
     )
 
@@ -619,6 +623,19 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             doc="Manning linear charge density parameter xi = lambda_B / b",
         )
         self.manning_parameter.fix()
+        self.condensed_mobility_factor = Var(
+            self.monopolar_set,
+            # 0: Manning's original limit (condensed counter-ions immobile),
+            # which reproduces the manufacturer resistances in 0.1 N NaCl
+            # (lugo_bmed_updated.md Section 3.10). Kamcev et al. (2018) Table 2
+            # fit 0.38 (AR103) and 0.68 (CR61) for the older generation.
+            initialize=0,
+            bounds=(0, 3),
+            units=pyunits.dimensionless,
+            doc="alpha of Kamcev et al. (2018) Eq 15, D_cond = alpha D^s / 3 "
+            "(iem_diffusivity_model='kamcev')",
+        )
+        self.condensed_mobility_factor.fix()
         self.h_leakage_factor = Var(
             initialize=1,
             bounds=(0, 1e3),
@@ -797,7 +814,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
 
         has_nid = self.config.has_nonideal_donnan
-        has_mcd = self.config.has_manning_coion_diffusivity
+        has_mcd = self.config.iem_diffusivity_model == "kamcev"
         has_act = self.config.has_activity_potentials
         if has_nid or has_mcd:
             # Solved for ln r: r spans ~1e-15 (pure-water start) to ~0.5
@@ -831,22 +848,30 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         def diffusivity_membrane(b, t, x, m, j):
             th = b.water_volume_fraction[m]
-            if has_mcd and m in _MONOPOLAR and j in _co_ions(m):
-                # Kamcev et al. (2018) Eq 17: tortuosity x (1 - A/3), with
-                # A(1; X/xi) at the mean co-ion ratio of the two faces
+            tau = (th / (2 - th)) ** 2
+            d_s = b.diffusivity_solution[j] * b.diffusivity_temperature_factor[t, x]
+            if has_mcd and m in _MONOPOLAR:
+                # Kamcev et al. (2018), with A(1; X/xi) and f_u at the mean
+                # co-ion ratio r of the two faces (Kamcev's X = 1/r)
+                xi = b.manning_parameter[m]
                 rbar = 0.5 * (
                     b.donnan_coion_ratio[t, x, m, _ANODE_SIDE[m]]
                     + b.donnan_coion_ratio[t, x, m, _CATHODE_SIDE[m]]
                 )
-                elec = 1 - _manning_A(1 + 2 * b.manning_parameter[m] * rbar) / 3
+                elec = 1 - _manning_A(1 + 2 * xi * rbar) / 3
+                if j in _co_ions(m):
+                    # Eq 17
+                    d = d_s * tau * elec
+                else:
+                    # Eq 16: uncondensed fraction f_u = (1/xi + r)/(1 + r)
+                    # as co-ions; condensed fraction alpha D^s / 3 (Eq 15)
+                    f_u = (1 / xi + rbar) / (1 + rbar)
+                    d = d_s * (
+                        f_u * tau * elec
+                        + (1 - f_u) * b.condensed_mobility_factor[m] / 3
+                    )
             else:
-                elec = exp(-b.obstruction_factor[t, x, m] * b.charge[j] ** 2)
-            d = (
-                b.diffusivity_solution[j]
-                * b.diffusivity_temperature_factor[t, x]
-                * (th / (2 - th)) ** 2
-                * elec
-            )
+                d = d_s * tau * exp(-b.obstruction_factor[t, x, m] * b.charge[j] ** 2)
             if m == "AEM" and j == "H_+":
                 d = d * b.h_leakage_factor
             return d
