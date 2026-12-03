@@ -262,6 +262,74 @@ Remaining gaps:
 - Concentration polarization enters only through the DBL resistance. The Donnan equilibria use bulk, not membrane-surface, concentrations.
 - Ideal solutions: activity coefficients = 1, osmotic coefficient φ = 1, and the McCleskey conductivity over-predicts concentrated NaCl by about 30 %.
 - Constant field inside the membranes; one water uptake and fixed charge per membrane, independent of the external concentration.
-- $\xi_{\mathrm{H^+}}$ is still an empirical multiplier on the AEM H⁺ diffusivity. A mechanistic proton-leakage model (e.g. Grotthuss transport or concentration-dependent uptake of HCl) would replace it.
+- $\xi_{\mathrm{H^+}}$ is still an empirical multiplier on the AEM H⁺ diffusivity; Section 3.6 (b) outlines a mechanistic replacement.
 - BPM salt leakage from the Strathmann limiting current, unchanged.
 - $V_t$ is a lumped term; heat loss is treated as a flowsheet matter (the batch heat fraction $f$).
+
+### 3.6 Assessment of further improvements
+
+This compares the model with the NMSU BPED model (`Biploar_and_Electrodialysis_1D_nmsu.py`) and with the collaborator's reference review (`claude_docs/bmed_model_reference.pdf`). The review is unreviewed, so it was used only for leads. Every equation and value below is checked against a published source or computed here. The numbers come from short stand-alone evaluations of the quoted equations.
+
+#### (a) BPM water splitting: second Wien effect + catalyst (NMSU)
+
+The NMSU model (WaterTAP BPED) solves the junction potential drop $U$ from
+
+$$i = i_{lim}^{BPM} + F\,k_2^0\,c_w\,W(E^*)\left(\frac{X^{cat}_{CEL}}{K_a}+\frac{X^{cat}_{AEL}}{K_b}\right)\lambda,
+\qquad E^* = \frac{0.0936}{T^2\varepsilon_r}\sqrt{\frac{F X U}{\varepsilon_0\varepsilon_r}},\qquad
+\lambda=\sqrt{\frac{U\varepsilon_0\varepsilon_r}{F X}},$$
+
+where $W(E^*)=\sum_n 2^n E^{*n}/(n!(n+1)!)$ is the Onsager series. The Onsager series and the $b = 0.0964\,|\nabla\Phi|/(\varepsilon T^2)$ field parameter also appear in Ledingham et al. (2024, *Chem. Eng. J.* 497, 154895, Eqs 4–6).
+
+At 600 A m⁻², with the NMSU parameters ($X = 5000$ mol m⁻³, $\varepsilon_r = 30$, $k_2^0 = 2\times10^{-6}$ s⁻¹, $X^{cat} = 5000$ mol m⁻³, $K_a = 10$, $K_b = 5\times10^4$ mol m⁻³), $U = 0.54$ V. Our calibrated transition layer ($2l = 4.5$ nm, $R_{tr} = 8.2\times10^{-4}\ \Omega$ m²) gives 0.49 V. The two agree in magnitude.
+
+The Wien model does not remove the tuning, however. It replaces one fitted length with five constants that are not reported for the Lugo membranes ($k_2^0$, two catalyst loadings, $K_a$, $K_b$), and its result depends steeply on a sixth, $\varepsilon_r$:
+
+| change from NMSU defaults | $U$ at 600 A m⁻² (V) |
+|---|---|
+| none | 0.54 |
+| $k_2^0$ ×10 / ÷10 | 0.31 / 0.90 |
+| $\varepsilon_r$ = 15 / 60 | 0.09 / 3.11 |
+| $X$ = 1500 mol m⁻³ | 1.36 |
+| $K_a$ = 1000 mol m⁻³ | 1.40 |
+
+Ledingham (2024, Eq 15, after Chen et al.) uses the other common closure, $i = G_0 e^{-E_{bp}/RT}\eta_{bp}$. With their quoted $G_0\approx10^{10}$ S m⁻² and $E_{bp}$ = 25–30 kJ mol⁻¹ it gives $\eta_{bp}$ = 1–11 mV at 600 A m⁻². That is far below the ~0.5 V the Lugo data need. The extra BPM voltage is therefore not well explained by catalysed splitting kinetics at their quoted values.
+
+**Recommendation.** At the single current density of the Lugo batch (600 A m⁻²), a linear transition resistance and the Wien law are interchangeable fits. Add the Wien/catalyst closure as an optional `bpm_water_splitting_model` only when the model is run at varying current or at constant voltage, where the nonlinear $i$–$U$ shape matters. It should then be fitted to a measured BPM $i$–$V$ curve, not to the batch.
+
+#### (b) H⁺ leakage through the AEM without $\xi_{\mathrm{H^+}}$
+
+The review (Section 4.3) attributes the missing AEM proton flux to Grotthuss hopping that Mackie–Meares does not capture. That argument does not hold as stated. Mackie–Meares scales the bulk $D_{H^+} = 9.31\times10^{-9}$ m² s⁻¹, which already includes the Grotthuss contribution in water, and proton hopping is usually suppressed, not enhanced, at membrane water contents.
+
+Two mechanistic effects that the model omits each raise the AEM H⁺ flux, and neither needs a fitted multiplier.
+
+1. **Non-ideal Donnan sorption of HCl.** The Donnan condition is $c^m_{H}c^m_{Cl}\,\gamma^{m\,2}_\pm = c_{HCl}^2\gamma^{s\,2}_\pm$.
+   - In the solution: HCl's $\gamma_\pm$ rises with concentration. Pitzer (β⁰ = 0.1775, β¹ = 0.2945, $C^\phi$ = 0.0008) gives 0.79, 0.86 and 0.93 at 0.86, 1.28 and 1.66 M. The NaCl value at 1 m, 0.656, matches the tabulated 0.657.
+   - In the membrane: Manning counter-ion condensation gives low activity coefficients. In the $c_{co}\ll X$ limit, $\gamma^{m\,2}_\pm\to e^{-1}/\xi_M$, with a Manning parameter $\xi_M \approx$ 1.5–3 for commercial IEMs (Kamcev et al.; Kitto & Kamcev 2022 review).
+   - With $X_{AEM}$ = 4850 mol m⁻³ and the acid at 0.86–1.66 M, the H⁺ concentration in the AEM rises **2.5–5×** over ideal Donnan, increasing with the acid concentration.
+2. **Co-ion mobility.** The electrostatic factor $\exp(-Az^2)$ of Fan et al. (2022, *ACS ES&T Eng.* 2, 1274, Eq 3a) was derived and validated for *counter-ions*. The model applies it to every ion, including the H⁺ co-ion in the AEM, where $\exp(-O)$ = 0.44. Manning–Meares theory treats co-ion diffusion separately; Kamcev et al. (2018, *Macromolecules* 51, 5519) report that it predicts co-ion diffusivities with no adjustable parameter. Dropping the counter-ion penalty for co-ions alone raises the H⁺ mobility in the AEM **2.3×**.
+
+Together these give roughly 6–11×, which brackets the calibrated $\xi_{\mathrm{H^+}} = 8$. So the leakage can plausibly be predicted from $X$, $\varepsilon_r$, $\xi_M$ and Pitzer coefficients. Of these, $\xi_M$ is the only new input, and it can be estimated from the polymer's charge spacing.
+
+The concentration dependence is not settled, though. The non-ideal Donnan factor grows with the acid concentration. The present misfit runs the other way: the acid is too high early (largely the hold-up) and gains too little late (163 vs 259 mol m⁻³ in the last 45 min), so late-time leakage is already too high. A full run is needed to see whether the mechanistic version improves the late rates or only replaces $\xi$. A likely partner is concentration-dependent deswelling (Kozmai et al., cited by Ledingham 2024 as the way to add it). Deswelling raises $X$ in the 3.7 M salt-side environment and lowers co-ion uptake.
+
+*Sources still to add to Zotero before implementing:* Kamcev, Paul & Freeman (2015, *Macromolecules* 48, 8011, doi:10.1021/acs.macromol.5b01654) for the Manning activity coefficients; Kamcev et al. (2018, *Macromolecules* 51, 5519) for Manning–Meares diffusion; Kitto & Kamcev (2022, *J. Polym. Sci.*, doi:10.1002/pol.20210810); Pitzer & Mayorga (1973, *J. Phys. Chem.* 77, 2300) for the HCl/NaCl coefficients. The Manning formula above is the limiting form only, quoted from memory. The full expression must be checked against Kamcev 2015 before it goes into code.
+
+#### (c) Other improvements found
+
+| Item | Now | Proposed | Expected effect |
+|---|---|---|---|
+| $K_w(T)$ | fixed 10⁻¹⁴ M² | standard $pK_w(T)$ (13.99 at 25 °C, 13.68 at 35 °C) | $R_{tr}\propto K_w^{-1/2}$ falls about 30 % over the 24→35 °C batch, and $E_{BPM}$ shifts by tens of mV. It strengthens the $V_{stack}$ decline, so it should go in before the decline is attributed elsewhere. |
+| Activities in $E_m$, $E_{BPM}$ and Donnan | concentrations | Pitzer $\gamma_\pm$ (same coefficients as (b)) | tens of mV per membrane; consistent with (b) |
+| Solution conductivity | McCleskey, ~30 % high for concentrated NaCl | Pitzer/Onsager–Fuoss or Laliberté-type fit to measured κ | about 0.1 V on $V_{stack}$ in the 3.7 M salt channel |
+| Electro-osmotic water | solution hydration numbers 6/8/1/1 (Culcasi 2020) | water transport number per membrane, concentration-dependent | the salt-volume loss is 0.94 L in the model vs 0.52 L measured, so it is over-predicted |
+| Donnan at the surface | bulk concentrations | DBL-polarized face concentrations (the DBL is already computed) | small at 16 cm s⁻¹; matters near the limiting current |
+| BPM salt leakage | Strathmann $i_{lim}$ | unchanged; NMSU uses an empirical $D\bar c^2 F/(\ell X)$ with the same physics | none |
+| Constant-voltage mode, Darcy–Weisbach pressure drop | absent | port from NMSU | features, not fit improvements |
+
+#### Suggested order
+
+1. $K_w(T)$: trivial, and physically required.
+2. Non-ideal Donnan (Pitzer + Manning) with co-ion-specific mobility, behind a config flag; rerun the batch with $\xi_{\mathrm{H^+}} = 1$.
+3. Activities in the membrane potentials.
+4. Deswelling, if step 2 leaves the late-time rates off.
+5. Wien/catalyst only together with a constant-voltage mode.
