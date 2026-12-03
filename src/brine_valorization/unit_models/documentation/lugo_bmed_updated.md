@@ -453,3 +453,21 @@ Deviation from the experiment (Lugo SI Table A1):
 | base OH⁻ | +3 % | −5 % | −7 % | −4 % |
 
 **The 45-min acid gap is not the hold-up.** The hold-up dilutes both product tanks equally, and with it the base is within 3 % at 45 min while the acid is 28 % high. The gap is specific to the acid. Over 0–45 min the experiment makes about 24 % less acid than base; the model makes about 6 % less. In Donnan–Manning the AEM's H⁺ uptake, and so the leakage, rises steeply with the acid concentration: too little leakage while the acid is dilute, about right later (hence the better late-time slope). The experiment implies a leakage that depends less on the acid concentration. Lugo's model has the same pattern (acid +43 %, base +4 % at 45 min). Either both formulations miss a mechanism that acts at low acid concentration, or the first acid measurement is low (for example the acid tank's starting volume). One experiment cannot tell these apart. It is a model-form limitation, not an error: charge and ions are conserved (tank net charge ≤ 5×10⁻¹² mol m⁻³ over the batch) and the Donnan–Manning equilibrium holds at every face (`tests/`). Deswelling (step 4) is the candidate that would weaken the concentration dependence.
+
+### 3.8 Step 3: solution activities in the membrane potentials
+
+Option `has_activity_potentials` (default False; needs `has_nonideal_donnan`):
+- **Donnan potentials:** the counter-ion solution activity $a_{ct} = \sum_{ct}\gamma_k C_k$ replaces $C_{ct}$, so $\ln\lambda = \ln[X(1+r)/a_{ct}]$.
+- **BPM potential:** $E_{BPM} = (RT/F)\ln(a_{\mathrm{H^+},acid}\,a_{\mathrm{OH^-},base}/K_w)$, with the Pitzer $\gamma$ of Section 2.1. $K_w$ is a thermodynamic (activity) constant, so this is the consistent form of Eq 5.54.
+- **Manning membrane coefficient:** left out of the Donnan potential. For a near-ideally selective membrane, its difference between the two faces cancels the activity-gradient term of the internal diffusion potential. The Goldman flux, written in concentrations, does not carry that term either, so including $\gamma^m$ at the faces alone would be inconsistent.
+
+Benchmark (same protocol as Section 3.7), against the adopted model:
+
+| | Vars / eqs | Stress OK | Jump OK | Batch IPOPT its | Acid / base MARD | $V_{app}$ MAD (V) | $V_{stack}$ MAD (V) | $V_m$ 45 → 180 min (V) |
+|---|---|---|---|---|---|---|---|---|
+| adopted | 1076 / 978 | 40/40 | 21/40 | 2129 | 13 % / 4.8 % | 0.083 | 0.34 | 3.89 → 4.34 |
+| + activity potentials | 1076 / 978 | 40/40 | 21/40 | 2557 | 13 % / 4.8 % | 0.135 (≈0.10 with $V_{el}$ = 6.3 V) | 0.32 | 3.76 → 4.26 |
+
+- **Cost: none of substance.** There are no new variables. The potentials enter no constraint at constant current, so the concentrations and the robustness are unchanged. The higher iteration count most likely comes from the voltage-limit bisection taking a different path in the first minutes, since $V_{applied}$ shifts. It is within the variation seen between variants.
+- **Gain: small.** $V_m$ falls by about 0.1 V over the five triplets (about 20 mV per triplet; the earlier estimate of tens of mV per membrane was too high). $V_{stack}$ improves slightly. The $V_{applied}$ change is a uniform offset that $V_{el}$ absorbs: the measured $V_{applied} - V_{stack} - 2R_{ERS}i$ gives $V_{el}$ = 6.3 V instead of 6.2 V.
+- **Verdict:** thermodynamically more consistent at no cost, but it does not change the fit. It can be adopted together with $V_{el}$ = 6.3 V, or left off.
