@@ -96,7 +96,7 @@ SRC = {
          "Tables 1–2; the temperature-dependent NaCl set is Appelo 2015, Table 1. "
          "Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).",
     "9": "Harvie 1984, Eqs A.4a (with $b = 1.2$), A.4b, A.5b–A.5c ($\\alpha = 2$, $\\beta^{(2)} = 0$) and "
-         "A.5d–A.5e; the $I + 10^{-3}$ offset in $g$, $g'$ is ours.",
+         "A.5d–A.5e (the functions $g$ and $g'$). Evaluating $g$ and $g'$ at $I + 10^{-3}$ mol kg⁻¹ instead of $I$ is ours, to keep them finite and well conditioned as $I \\to 0$.",
     "10": "$A_\\phi$: one third of the Debye–Hückel limiting slope (Harvie 1984, p 749, which gives "
           "0.39 at 25 °C; this code gives 0.392), written out by us with constant $\\rho$. "
           "$\\varepsilon_w(t)$: Malmberg & Maryott 1956, Eq 5.",
