@@ -38,6 +38,7 @@ from brine_valorization.unit_models.lugo_bmed import (
     BPMSaltSplit,
     BPMLimitingCurrent,
 )
+from brine_valorization.unit_models.lugo_bmed_updated import LugoBMEDUpdated
 
 IONS = ["Na_+", "Cl_-", "H_+", "OH_-"]
 COMPS = ["H2O"] + IONS
@@ -110,11 +111,14 @@ HYDRATION_SETS = {
 
 
 def build_model(leak, finite_elements, basis, hydration="culcasi2020",
-                transition_thickness=None, iem_permittivity=None, **config):
+                transition_thickness=None, iem_permittivity=None, model="replica",
+                **config):
     """Build the stack. ``iem_permittivity`` overrides eps_r of the AEM and
     CEM (None keeps the model default). ``config`` is passed to LugoBMED. ``transition_thickness``
     (m) overrides the BPM transition layer; 0 switches it off, None keeps the
-    model default."""
+    model default. ``model`` is "replica" (LugoBMED) or "updated"
+    (LugoBMEDUpdated, which has no transport-number basis or replica
+    switches; ``basis`` is then ignored)."""
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.props = MCASParameterBlock(
@@ -124,13 +128,21 @@ def build_model(leak, finite_elements, basis, hydration="culcasi2020",
         activity_coefficient_model=ActivityCoefficientModel.ideal,
         density_calculation=DensityCalculation.constant,
     )
-    m.fs.stack = LugoBMED(
-        property_package=m.fs.props,
-        finite_elements=finite_elements,
-        transport_number_basis=basis,
-        has_bpm_transition_resistance=transition_thickness != 0,
-        **config,
-    )
+    if model == "updated":
+        m.fs.stack = LugoBMEDUpdated(
+            property_package=m.fs.props,
+            finite_elements=finite_elements,
+            has_bpm_transition_resistance=transition_thickness != 0,
+            **config,
+        )
+    else:
+        m.fs.stack = LugoBMED(
+            property_package=m.fs.props,
+            finite_elements=finite_elements,
+            transport_number_basis=basis,
+            has_bpm_transition_resistance=transition_thickness != 0,
+            **config,
+        )
     u = m.fs.stack
     if transition_thickness:
         u.bpm_transition_thickness.fix(transition_thickness)
@@ -258,13 +270,14 @@ def record(u, tanks, t_s, temperature=TEMPERATURE):
 def run(leak=1.0, dt_min=1.0, t_end_min=180.0, finite_elements=5,
         basis=TransportNumberBasis.channel_face, out=None, verbose=True,
         hydration="culcasi2020", transition_thickness=None, salt_volume=None,
-        heat_fraction=HEAT_FRACTION, iem_permittivity=None, **config):
+        heat_fraction=HEAT_FRACTION, iem_permittivity=None, model="replica",
+        **config):
     """Quasi-steady batch run. ``heat_fraction`` switches the heat balance on:
     the tanks and stack share one temperature, heated by that fraction of the
     stack Joule heat (1 = Peng 2024 main circuit with no heat losses). None
     keeps the batch isothermal at TEMPERATURE."""
     m = build_model(leak, finite_elements, basis, hydration,
-                    transition_thickness, iem_permittivity, **config)
+                    transition_thickness, iem_permittivity, model, **config)
     u = m.fs.stack
     solver = get_solver()
     v0 = dict(VOLUME0)
@@ -358,14 +371,17 @@ if __name__ == "__main__":
     p.add_argument("--eps-iem", type=float, default=None,
                    help="relative permittivity of the AEM and CEM "
                    "(default: model value)")
+    p.add_argument("--model", default="replica", choices=["replica", "updated"],
+                   help="LugoBMED (replica) or LugoBMEDUpdated")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
+    replica_switches = {} if a.model == "updated" else dict(
+        iem_transport_ions=IEMTransportIons[a.tn_ions],
+        bpm_salt_split=BPMSaltSplit[a.bpm_split],
+        bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])
     run(a.leak, a.dt, a.tend, a.fe, TransportNumberBasis[a.basis], a.out,
         hydration=a.hydration,
         transition_thickness=None if a.transition is None else a.transition * 1e-9,
         salt_volume=None if a.salt_v0 is None else a.salt_v0 * 1e-3,
         heat_fraction=None if a.isothermal else a.heat_fraction,
-        iem_permittivity=a.eps_iem,
-        iem_transport_ions=IEMTransportIons[a.tn_ions],
-        bpm_salt_split=BPMSaltSplit[a.bpm_split],
-        bpm_limiting_current=BPMLimitingCurrent[a.bpm_ilim])
+        iem_permittivity=a.eps_iem, model=a.model, **replica_switches)

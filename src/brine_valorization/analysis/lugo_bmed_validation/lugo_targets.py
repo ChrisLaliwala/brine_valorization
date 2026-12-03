@@ -2,7 +2,8 @@
 Lugo et al. (2026) model outputs used as replication targets.
 
 Sources:
-  - SI Table A1: acid H+ and base OH- tank concentrations (Lugo model column).
+  - SI Table A1: acid H+ and base OH- tank concentrations (Lugo model and
+    experiment columns).
   - SI Fig C1 (chart data embedded in the SI .docx, chart3): tank volumes of
     the Lugo model. Its salt tank starts at 2.26 L, not the 2 L of Table 1,
     so the comparison uses volume changes.
@@ -21,6 +22,19 @@ T_MIN = [45, 90, 135, 180]
 CONC = {
     "acid": [1009.6, 1480.1, 1691.2, 1770.8],
     "base": [966.9, 1498.8, 1771.9, 1895.8],
+}
+
+# SI Table A1, experiment column (mol/m3)
+CONC_EXP = {
+    "acid": [705.5, 1242.3, 1513.5, 1772.2],
+    "base": [933.3, 1529.3, 1860.4, 1949.4],
+}
+
+# SI Fig C1, experiment (chart3 "Volume ... (Exp)"): volume change from t = 0 (L)
+DVOL_EXP = {
+    "salt": [2.1542 - 2.26, 2.0 - 2.26, 1.87 - 2.26, 1.7437 - 2.26],
+    "acid": [1.055 - 1.003, 1.0444 - 1.003, 1.0609 - 1.003, 0.9871 - 1.003],
+    "base": [1.1681 - 1.0058, 1.3432 - 1.0058, 1.4599 - 1.0058, 1.6079 - 1.0058],
 }
 
 # SI Fig C1, Lugo model: volume change from t = 0 (L)

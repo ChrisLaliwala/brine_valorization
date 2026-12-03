@@ -17,6 +17,8 @@ Companion documents:
 | File | Role |
 |---|---|
 | `unit_models/lugo_bmed.py` | The unit model, its option enums, and the McCleskey (2012) conductivity helper |
+| `unit_models/lugo_bmed_updated.py` | Electroneutral update (Phase 5), documented in `lugo_bmed_updated.md` |
+| `unit_models/tests/test_lugo_bmed_updated.py` | Tests of the update: Goldman factor, conservation and neutrality, Donnan, batch start |
 | `unit_models/tests/test_lugo_bmed.py` | Unit tests: units and degrees of freedom, solves at the batch start and mid batch, charge diagnostics, conservation under `membrane_average` and `salt_face`, the replica switches, temperature dependence |
 | `analysis/lugo_bmed_validation/lugo_batch.py` | Quasi-steady batch simulation of the Lugo experiment (tanks, forward Euler, heat balance) |
 | `analysis/lugo_bmed_validation/heat_capacity.py` | Solution heat capacity, Laliberté (2009) Eqs 9–12 |
@@ -327,4 +329,4 @@ Neutrality should follow from the flux law, not from a constraint (adding $\sum 
 4. **Recalibrate** $\xi_{\mathrm{H^+}}$, and check whether the base OH⁻ loss then follows without further closures.
 5. **Report the same diagnostics.** They should read zero, to solver tolerance.
 
-These are proposals for the Phase 5 check-in, not yet implemented.
+Status: implemented in `lugo_bmed_updated.py` with a constant-field (Goldman) flux in place of the Henderson form of item 1. Unlike the Henderson form, it can't drain a channel of an ion it doesn't hold, so the transport numbers don't need to be evaluated at either face. See `lugo_bmed_updated.md`.

@@ -4,7 +4,9 @@ Figs 2-3 / SI Table A1.
 
 Usage:
     python plot_lugo_figs.py --runs leak_1.csv:1 leak_1.95.csv:1.95 leak_20.csv:20 \
-        --fig3 leak_20.csv --outdir figs
+        --fig3 leak_20.csv:20 --outdir figs [--prefix updated_]
+
+A numeric run label is read as xi_H+; any other label is shown as-is.
 """
 
 import argparse
@@ -49,7 +51,16 @@ def load(path):
     return {k: [float(r[k]) for r in rows] for k in rows[0]}
 
 
-def fig2(runs, outdir):
+def _run_label(label):
+    """Numeric labels are xi_H+ values of this model; others are used as-is."""
+    try:
+        float(label)
+    except ValueError:
+        return label
+    return f"this model, ξ_H⁺ = {label}"
+
+
+def fig2(runs, outdir, prefix=""):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
     for ax, (key, col, title) in zip(
         axes,
@@ -57,7 +68,7 @@ def fig2(runs, outdir):
          ("base", "base_OH_-", "Base tank OH⁻ (Fig 2b/d)")],
     ):
         for (label, d), color in zip(runs, SERIES):
-            ax.plot(d["t_min"], d[col], color=color, label=f"this model, ξ_H⁺ = {label}")
+            ax.plot(d["t_min"], d[col], color=color, label=_run_label(label))
         ax.plot(TABLE_A1["t_min"], TABLE_A1[f"{key}_lugo"], "s--", color=TEXT2,
                 ms=8, lw=1.2, mfc="white", label="Lugo model (Table A1)")
         ax.plot(TABLE_A1["t_min"], TABLE_A1[f"{key}_exp"], "o", color=TEXT,
@@ -68,12 +79,12 @@ def fig2(runs, outdir):
     axes[0].set_ylabel("Concentration (mol m⁻³)")
     axes[1].legend(loc="lower right", fontsize=9)
     fig.tight_layout()
-    p = os.path.join(outdir, "fig2_concentrations.png")
+    p = os.path.join(outdir, f"{prefix}fig2_concentrations.png")
     fig.savefig(p, dpi=200)
     return p
 
 
-def fig3(d, label, outdir):
+def fig3(d, label, outdir, prefix=""):
     t = d["t_min"]
     keep = [i for i, x in enumerate(t) if x >= 15]  # Lugo Fig 3 starts at 15 min
     tt = [t[i] for i in keep]
@@ -81,7 +92,7 @@ def fig3(d, label, outdir):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6))
     ax = axes[0]
     for (k, name), color in zip(
-        [("V_applied", "V_applied"), ("V_cell", "V_cell (R·i + V_t)"), ("V_m", "V_m")], SERIES
+        [("V_applied", "V_applied"), ("V_cell", "V_cell (ohmic + V_t)"), ("V_m", "V_m")], SERIES
     ):
         ax.plot(tt, sel(k), color=color, label=name)
     for (k, name), color in zip([("V_applied", "V_applied"), ("V_cell", "V_cell")], SERIES):
@@ -95,7 +106,7 @@ def fig3(d, label, outdir):
     ax.set_ylim(0, 24)  # headroom for the legend
     ax.set_xlabel("Time (min)")
     ax.set_ylabel("Voltage (V)")
-    title = f"Stack voltages (Fig 3a), ξ_H⁺ = {label}"
+    title = f"Stack voltages (Fig 3a), {_run_label(label).replace('this model, ', '')}"
     if "T_C" in d:
         title += f"\nliquid {sel('T_C')[0]:.0f} → {sel('T_C')[-1]:.0f} °C"
     ax.set_title(title, color=TEXT, loc="left")
@@ -120,7 +131,7 @@ def fig3(d, label, outdir):
     ax.legend(loc="lower center", fontsize=8, ncol=2)
     fig.tight_layout()
     fig.subplots_adjust(bottom=0.27)
-    p = os.path.join(outdir, "fig3_voltages_resistances.png")
+    p = os.path.join(outdir, f"{prefix}fig3_voltages_resistances.png")
     fig.savefig(p, dpi=200)
     return p
 
@@ -130,9 +141,10 @@ if __name__ == "__main__":
     a.add_argument("--runs", nargs="+", required=True, help="csv:label ...")
     a.add_argument("--fig3", required=True, help="csv:label for Fig 3")
     a.add_argument("--outdir", default=".")
+    a.add_argument("--prefix", default="", help="output file name prefix")
     args = a.parse_args()
     os.makedirs(args.outdir, exist_ok=True)
     runs = [(r.split(":")[1], load(r.split(":")[0])) for r in args.runs]
     f3path, f3label = args.fig3.split(":")
-    print(fig2(runs, args.outdir))
-    print(fig3(load(f3path), f3label, args.outdir))
+    print(fig2(runs, args.outdir, args.prefix))
+    print(fig3(load(f3path), f3label, args.outdir, args.prefix))

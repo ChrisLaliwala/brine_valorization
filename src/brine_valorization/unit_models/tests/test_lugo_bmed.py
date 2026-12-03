@@ -48,7 +48,7 @@ START = {
 }
 
 
-def build(conc, finite_elements=2, trace_scaling=None, **kwargs):
+def build(conc, finite_elements=2, trace_scaling=None, unit_class=None, **kwargs):
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.props = MCASParameterBlock(
@@ -58,7 +58,7 @@ def build(conc, finite_elements=2, trace_scaling=None, **kwargs):
         activity_coefficient_model=ActivityCoefficientModel.ideal,
         density_calculation=DensityCalculation.constant,
     )
-    m.fs.unit = LugoBMED(
+    m.fs.unit = (unit_class or LugoBMED)(
         property_package=m.fs.props, finite_elements=finite_elements, **kwargs
     )
     u = m.fs.unit
