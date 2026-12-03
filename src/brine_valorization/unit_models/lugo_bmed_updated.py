@@ -306,7 +306,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
     CONFIG.declare(
         "has_nonideal_donnan",
         ConfigValue(
-            default=False,
+            default=True,
             domain=Bool,
             description="Donnan-Manning sorption: Pitzer activity coefficients "
             "in the channels, Manning counter-ion condensation in the membranes",
@@ -317,7 +317,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
     CONFIG.declare(
         "has_manning_coion_diffusivity",
         ConfigValue(
-            default=False,
+            default=True,
             domain=Bool,
             description="Co-ion diffusivity in the AEM/CEM from Manning-Meares "
             "(Kamcev et al. 2018 Eq 17) instead of the counter-ion "

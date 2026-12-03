@@ -59,10 +59,11 @@ def test_manning_A():
 @pytest.mark.parametrize(
     "opts",
     [
-        {"has_kw_temperature_dependence": True},
-        {"has_nonideal_donnan": True},
-        {"has_manning_coion_diffusivity": True},
-        {"has_nonideal_donnan": True, "has_manning_coion_diffusivity": True},
+        {"has_kw_temperature_dependence": True, "has_nonideal_donnan": False,
+         "has_manning_coion_diffusivity": False},
+        {"has_nonideal_donnan": True, "has_manning_coion_diffusivity": False},
+        {"has_nonideal_donnan": False, "has_manning_coion_diffusivity": True},
+        {},  # defaults: Donnan-Manning + Manning-Meares co-ions
     ],
 )
 def test_options_build_and_solve(opts):
@@ -76,7 +77,7 @@ def test_options_build_and_solve(opts):
         # 24 C: pK_w = 14.03 (Harned & Robinson 1940)
         kw = value(u.kw[0, 0])
         assert -math.log10(kw / 1e6) == pytest.approx(14.03, abs=0.01)
-    if opts.get("has_nonideal_donnan"):
+    if opts.get("has_nonideal_donnan", True):
         # the Donnan-Manning equilibrium holds at every face
         for (mem, ch) in _FACES:
             r = value(u.donnan_coion_ratio[0, 1, mem, ch])
@@ -99,4 +100,5 @@ def test_nonideal_donnan_raises_acid_coion_uptake():
         assert_optimal_termination(get_solver().solve(m))
         return value(m.fs.unit.conc_membrane[0, 1, "AEM", "acid", "H_+"])
 
-    assert h_uptake(has_nonideal_donnan=True) > 2 * h_uptake()
+    assert h_uptake(has_manning_coion_diffusivity=False) > 2 * h_uptake(
+        has_nonideal_donnan=False, has_manning_coion_diffusivity=False)

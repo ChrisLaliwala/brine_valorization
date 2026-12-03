@@ -398,3 +398,12 @@ Acid H⁺ (mol m⁻³) at 45 / 90 / 135 / 180 min:
 1. Keep $K_w(T)$ off.
 2. Adopt Donnan–Manning and co-ion mobility together, never separately, if a mechanistic leakage is preferred to the fitted $\xi_{\mathrm{H^+}}$. It costs about 12 % in model size, a more elaborate initialization and a smaller warm-start basin. It costs nothing in batch iterations and 10 % in wall time.
 3. The remaining acid error could be reduced by fitting $\xi_M$ (one parameter, physically bounded at about 1–3), or by step 4 (deswelling). Either should be judged the same way.
+
+**Adopted.** `has_nonideal_donnan` and `has_manning_coion_diffusivity` now default to True, and $\xi_{\mathrm{H^+}}$ = 1 (its default). The ideal-Donnan model with $\xi_{\mathrm{H^+}}$ = 8 of Section 3.4 is recovered by setting both flags to False. The calibrated batch (`lugo_batch.py --model updated --leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`) is plotted against the experiment in `analysis/lugo_bmed_validation/results/adopted_fig2_concentrations.png` and `adopted_fig3_voltages_resistances.png`, with the previous calibration shown for comparison.
+
+Deviation from the experiment (Lugo SI Table A1):
+
+| | 45 min | 90 min | 135 min | 180 min |
+|---|---|---|---|---|
+| acid H⁺ | +28 % | +11 % | +10 % | +4 % |
+| base OH⁻ | +3 % | −5 % | −7 % | −4 % |

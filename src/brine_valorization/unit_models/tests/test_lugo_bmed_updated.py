@@ -54,6 +54,17 @@ def solved_mid():
     return m
 
 
+@pytest.fixture(scope="module")
+def solved_mid_ideal():
+    """Ideal Donnan with the counter-ion electrostatic factor for co-ions (the
+    Donnan-Manning checks are in test_lugo_bmed_options.py)."""
+    m = build(MID, finite_elements=2, unit_class=LugoBMEDUpdated,
+              has_nonideal_donnan=False, has_manning_coion_diffusivity=False)
+    m.fs.unit.initialize()
+    assert_optimal_termination(get_solver().solve(m))
+    return m
+
+
 @pytest.mark.core
 @pytest.mark.component
 def test_electroneutral_and_conservative(solved_mid):
@@ -81,11 +92,11 @@ def test_electroneutral_and_conservative(solved_mid):
 
 @pytest.mark.core
 @pytest.mark.component
-def test_donnan_and_voltage(solved_mid):
+def test_donnan_and_voltage(solved_mid_ideal):
     """Donnan: membrane electroneutrality and C_ct C_co = C_ct^b C_co^b (the
     ideal 1:1 Donnan product, Lugo Eq 3 for a neutral bulk); the IEM voltage
     is Donnan + internal drop; the counter-ions carry most of the current."""
-    u = solved_mid.fs.unit
+    u = solved_mid_ideal.fs.unit
     x1 = u.salt.length_domain.last()
     cat, an = ["Na_+", "H_+"], ["Cl_-", "OH_-"]
     for m, ch in [("CEM", "salt"), ("AEM", "salt"), ("CEM", "base"), ("AEM", "acid")]:

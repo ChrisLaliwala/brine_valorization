@@ -52,17 +52,23 @@ BATCH = dict(model="updated", heat_fraction=0.25, holdup=3e-4, v_max=30.0,
              finite_elements=5, dt_min=1.0)
 CAL_LEAK = 8.0
 
+# Ideal Donnan, counter-ion electrostatic factor for co-ions (the model
+# before the non-ideal options were adopted as defaults)
+IDEAL = {"has_nonideal_donnan": False, "has_manning_coion_diffusivity": False}
+
 # name -> (LugoBMEDUpdated config, Var overrides, xi_H+)
 VARIANTS = {
-    "baseline": ({}, {}, CAL_LEAK),
-    "kw_t": ({"has_kw_temperature_dependence": True}, {}, CAL_LEAK),
+    "baseline": (IDEAL, {}, CAL_LEAK),
+    "kw_t": ({**IDEAL, "has_kw_temperature_dependence": True}, {}, CAL_LEAK),
     # K_w(T) with 2l rescaled by sqrt(K_w(30 C)/K_w(25 C)) = 1.21 so that the
     # mean transition resistance matches the calibration at 25 C
-    "kw_t_refit": ({"has_kw_temperature_dependence": True},
+    "kw_t_refit": ({**IDEAL, "has_kw_temperature_dependence": True},
                    {"bpm_transition_thickness": 5.45e-9}, CAL_LEAK),
     # mechanistic H+ leakage, xi_H+ = 1
-    "nid": ({"has_nonideal_donnan": True}, {}, 1.0),
-    "mcd": ({"has_manning_coion_diffusivity": True}, {}, 1.0),
+    "nid": ({"has_nonideal_donnan": True, "has_manning_coion_diffusivity": False},
+            {}, 1.0),
+    "mcd": ({"has_nonideal_donnan": False, "has_manning_coion_diffusivity": True},
+            {}, 1.0),
     "nid_mcd": ({"has_nonideal_donnan": True, "has_manning_coion_diffusivity": True},
                 {}, 1.0),
 }
