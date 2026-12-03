@@ -131,7 +131,7 @@ $$
 
 ### 2.4 Unchanged
 
-Membrane structure (Eqs 5.1–5.5), solution properties (Eqs 5.8–5.10), temperature factors (Eqs 5.3–5.5), osmotic permeability and water fluxes (Eqs 5.19–5.20, with the single-valued ion flux), the BPM model (Strathmann limiting current, salt leakage and water splitting, Eqs 5.21–5.29, without the `culcasi` split), channel balances and recombination (Eqs 5.30–5.36), the BPM, solution, end-membrane, ERS and DBL resistances (Eqs 5.41–5.50; the DBL uses the counter-ion current share of the Goldman flux as $t^{mem}_{ct}$), $E_{BPM}$ (Eq 5.54), and the remaining parameter values. Parameters recalibrated in Section 3.4 and now the defaults: $\varepsilon_r$ = 47 / 57 / 60 (AEM / CEM / BPM layers), $2l$ = 4.5 nm, $V_{el}$ = 6.2 V, $V_t$ = 0 (Lugo's 0.3 V can be restored for comparison), $\delta_{ERS} = 2\delta$.
+Membrane structure (Eqs 5.1–5.5), solution properties (Eqs 5.8–5.10), temperature factors (Eqs 5.3–5.5), osmotic permeability and water fluxes (Eqs 5.19–5.20, with the single-valued ion flux), the BPM model (Strathmann limiting current, salt leakage and water splitting, Eqs 5.21–5.29, without the `culcasi` split), channel balances and recombination (Eqs 5.30–5.36), the BPM, solution, end-membrane, ERS and DBL resistances (Eqs 5.41–5.50; the DBL uses the counter-ion current share of the Goldman flux as $t^{mem}_{ct}$), $E_{BPM}$ (Eq 5.54), and the remaining parameter values. Parameters recalibrated in Section 3.4 and now the defaults: $\varepsilon_r$ = 47 / 57 / 60 (AEM / CEM / BPM layers), $2l$ = 4.5 nm, $V_{el}$ = 6.3 V (Section 3.8), $V_t$ = 0 (Lugo's 0.3 V can be restored for comparison), $\delta_{ERS} = 2\delta$.
 
 ### 2.5 Degrees of freedom and initialization
 
@@ -274,7 +274,7 @@ Following Section 3.3, the voltage is now calibrated in two separate parts: the 
 |---|---|---|
 | $\varepsilon_r$ AEM / CEM / BPM layers | 47 / 57 / 60 | Manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1); Fan et al. 2022 for the layers |
 | BPM transition thickness $2l$ | 4.5 nm | Measured $V_{cell}$ (as $V_{stack}$) |
-| Electrode voltage $V_{el}$, thermal voltage $V_t$ | 6.2 V, 0 | Measured $V_{applied} - V_{stack}$ |
+| Electrode voltage $V_{el}$, thermal voltage $V_t$ | 6.2 V (6.3 V with the activity potentials of Section 3.8, now the default), 0 | Measured $V_{applied} - V_{stack}$ |
 | ERS thickness $\delta_{ERS}$ | $2\delta$ = 1.52 mm | Two stacked spacers (Lugo 2025) |
 | $\xi_{\mathrm{H^+}}$ | 8 | Tank concentrations (Section 3.2) |
 | Heat fraction $f$ | 0.25 | Measured tank temperatures (Section 3.3) |
@@ -470,4 +470,6 @@ Benchmark (same protocol as Section 3.7), against the adopted model:
 
 - **Cost: none of substance.** There are no new variables. The potentials enter no constraint at constant current, so the concentrations and the robustness are unchanged. The higher iteration count most likely comes from the voltage-limit bisection taking a different path in the first minutes, since $V_{applied}$ shifts. It is within the variation seen between variants.
 - **Gain: small.** $V_m$ falls by about 0.1 V over the five triplets (about 20 mV per triplet; the earlier estimate of tens of mV per membrane was too high). $V_{stack}$ improves slightly. The $V_{applied}$ change is a uniform offset that $V_{el}$ absorbs: the measured $V_{applied} - V_{stack} - 2R_{ERS}i$ gives $V_{el}$ = 6.3 V instead of 6.2 V.
-- **Verdict:** thermodynamically more consistent at no cost, but it does not change the fit. It can be adopted together with $V_{el}$ = 6.3 V, or left off.
+- **Verdict:** thermodynamically more consistent at no cost, but it does not change the fit.
+
+**Adopted** with $V_{el}$ = 6.3 V. `has_activity_potentials` defaults to None, which follows `has_nonideal_donnan`. The regenerated calibrated batch gives acid / base MARD 13 % / 4.8 %, $V_{applied}$ MAD 0.10 V and $V_{stack}$ MAD 0.32 V. The `adopted_*.png` figures show this run.

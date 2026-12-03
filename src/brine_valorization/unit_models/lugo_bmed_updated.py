@@ -332,11 +332,11 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
     CONFIG.declare(
         "has_activity_potentials",
         ConfigValue(
-            default=False,
-            domain=Bool,
+            default=None,
+            domain=In([None, True, False]),
             description="Solution activities (Pitzer) instead of concentrations "
             "in the Donnan potentials and the BPM potential; needs "
-            "has_nonideal_donnan",
+            "has_nonideal_donnan. None (default): same as has_nonideal_donnan",
             doc="Donnan: ln lambda = ln(X (1 + r) / a_ct); BPM: "
             "E = (RT/F) ln(a_H,acid a_OH,base / K_w).",
         ),
@@ -345,6 +345,8 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
     # ------------------------------------------------------------------
     def build(self):
         super().build()
+        if self.config.has_activity_potentials is None:
+            self.config.has_activity_potentials = self.config.has_nonideal_donnan
         if self.config.has_activity_potentials and not self.config.has_nonideal_donnan:
             raise ConfigurationError(
                 "has_activity_potentials needs has_nonideal_donnan (the Pitzer "
@@ -635,7 +637,8 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             # 6.2 V: measured V_applied minus the modelled stack and ERS drops
             # (Lugo et al. 2025/2026 bench, constant to 0.1 V over the run);
             # Lugo assumes 4.0 V
-            initialize=6.2,
+            # measured V_applied - V_stack - 2 R_ERS i (Section 3.4, 3.8)
+            initialize=6.3,
             units=pyunits.V,
             doc="V_el of Lugo Eq 11",
         )
