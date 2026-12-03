@@ -517,3 +517,20 @@ Acid moles are $c\,(V_{tank} + V_h)$. For the base: 3.72 mol measured, 3.50 mol 
 - (b) Lower $n_{h,\mathrm{Cl^-}}$ (Fidaleo) and raise $n_{h,\mathrm{H^+}}$ to 2 (Lugo 2025), and restore a fitted leakage factor ($\xi_{\mathrm{H^+}}$ of about 1.5–2 on top of Donnan–Manning) to recover the acid concentrations.
 - (c) Look for the missing leakage mechanism first.
 - In all cases, resolve the sampling question with the authors if possible.
+
+**Option (b) tested.** With $n_h$ Na⁺ / Cl⁻ / H⁺ / OH⁻ = 6 / 3.3 / 2 / 1:
+
+| $\xi_{\mathrm{H^+}}$ | Acid / base MARD | ΔV salt / acid / base (L) | Acid / base moles at 180 min |
+|---|---|---|---|
+| 1.5 | 16 % / 10.5 % | −0.57 / +0.03 / +0.55 | 2.53 / 3.08 |
+| 2 | 8.8 % / 13.5 % | −0.53 / −0.01 / +0.54 | 2.30 / 2.94 |
+| 2.5 | initialization failed at the batch start | | |
+
+At $\xi_{\mathrm{H^+}}$ = 2 the volumes and the acid (concentration and moles) match the experiment, but the base loses about 20 % of its moles. The cause is the extra H⁺ that reaches the salt channel (363 mol m⁻³ at 180 min, against 190 without the factor) and crosses the CEM into the base. At 135 min H⁺ carries 53 % of the CEM current, against 37 % without the factor, because the model gives H⁺ its full solution mobility (about 7× Na⁺) in the CEM.
+
+**Non-fitted inputs checked before accepting a leakage factor.**
+- **AEM fixed charge $X$.** $X = \mathrm{IEC}\,(1-w)/w\,\rho_w$ uses only the manufacturer's IEC and water content (Lugo 2025 Table 1: AR103TP, 2.50 meq g⁻¹, 34.2 %). The assumed polymer density enters only $\theta_w$, so $X$ cannot be adjusted within the data. It would differ only if the AEM swells differently in HCl, and no water-content data in acid are available.
+- **Donnan at the DBL face concentrations.** At 135 min the AEM–acid face is enriched by only 0.9 % over the bulk (all faces lie within 3 %), so the H⁺ uptake would rise by about 2 %, against the 25 % gap. Not implemented.
+- **New evidence on the Cl⁻ drag.** Lugo 2025 Table 1, note a, gives the manufacturer's water transfer for the BPM layer membranes: 180 mL F⁻¹ for CR61N and 115 mL F⁻¹ for AR103N, that is 10 and 6.4 mol F⁻¹. AR103 is the same AEM family as the stack AEM. Its 6.4 mol F⁻¹ (presumably measured in dilute NaCl) lies closer to the original $n_{h,\mathrm{Cl^-}}$ = 8 than to the 3.3 inferred from Fidaleo & Moresi's Neosepta pair value, which weakens the case for 3.3.
+
+**Status.** No physical input tried closes the leakage gap. $\xi_{\mathrm{H^+}}$ has no physical basis as a multiplier on $D_{\mathrm{H^+}}$: the bulk value already includes Grotthuss transport, which is usually suppressed in a membrane, not enhanced. It remains a lumped correction for missing leakage. Decision pending.
