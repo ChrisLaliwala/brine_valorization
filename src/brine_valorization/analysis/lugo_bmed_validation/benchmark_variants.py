@@ -71,6 +71,8 @@ VARIANTS = {
             {}, 1.0),
     "nid_mcd": ({"has_nonideal_donnan": True, "has_manning_coion_diffusivity": True},
                 {}, 1.0),
+    # step 3: solution activities in the Donnan and BPM potentials
+    "act": ({"has_activity_potentials": True}, {}, 1.0),
 }
 
 _ITER = re.compile(r"Number of Iterations\.+:\s*(\d+)")

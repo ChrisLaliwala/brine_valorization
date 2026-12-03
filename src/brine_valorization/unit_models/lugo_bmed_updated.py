@@ -329,9 +329,27 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         ),
     )
 
+    CONFIG.declare(
+        "has_activity_potentials",
+        ConfigValue(
+            default=False,
+            domain=Bool,
+            description="Solution activities (Pitzer) instead of concentrations "
+            "in the Donnan potentials and the BPM potential; needs "
+            "has_nonideal_donnan",
+            doc="Donnan: ln lambda = ln(X (1 + r) / a_ct); BPM: "
+            "E = (RT/F) ln(a_H,acid a_OH,base / K_w).",
+        ),
+    )
+
     # ------------------------------------------------------------------
     def build(self):
         super().build()
+        if self.config.has_activity_potentials and not self.config.has_nonideal_donnan:
+            raise ConfigurationError(
+                "has_activity_potentials needs has_nonideal_donnan (the Pitzer "
+                "activity coefficients)"
+            )
 
         pkg = self.config.property_package
         missing = [j for j in _IONS if j not in pkg.component_list]
@@ -777,6 +795,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
 
         has_nid = self.config.has_nonideal_donnan
         has_mcd = self.config.has_manning_coion_diffusivity
+        has_act = self.config.has_activity_potentials
         if has_nid or has_mcd:
             # Solved for ln r: r spans ~1e-15 (pure-water start) to ~0.5
             self.donnan_log_coion_ratio = Var(
@@ -1001,9 +1020,16 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         def donnan_log_partition(b, t, x, m, ch):
             cct, cco, root = _donnan(t, x, m, ch)
             if has_nid:
+                # with activity potentials: the counter-ion solution activity
+                # a_ct replaces C_ct. The Manning membrane coefficient is left
+                # out: for a near-ideally selective membrane its difference
+                # between the faces cancels the activity-gradient term of the
+                # internal diffusion potential, which the (concentration)
+                # Goldman flux does not carry either.
+                den = _activity_sums(t, x, m, ch)[0] if has_act else cct
                 return log(
                     b.fixed_charge[m] * (1 + b.donnan_coion_ratio[t, x, m, ch])
-                    / (cct + c_tiny)
+                    / (den + c_tiny)
                 )
             return log((b.fixed_charge[m] + root) / (2 * (cct + c_tiny)))
 
@@ -1529,12 +1555,14 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
 
         @self.Expression(time, xdom, doc="BPM potential from the pH difference")
         def potential_bpm(b, t, x):
-            return _rt_f(t, x) * log(
-                (
-                    conc("acid", t, x, "H_+") * conc("base", t, x, "OH_-")
-                    + 1e-30 * pyunits.mol**2 / pyunits.m**6
+            prod = conc("acid", t, x, "H_+") * conc("base", t, x, "OH_-")
+            if has_act:
+                prod = prod * exp(
+                    b.ln_gamma_solution[t, x, "acid", "H_+"]
+                    + b.ln_gamma_solution[t, x, "base", "OH_-"]
                 )
-                / b.kw[t, x]
+            return _rt_f(t, x) * log(
+                (prod + 1e-30 * pyunits.mol**2 / pyunits.m**6) / b.kw[t, x]
             )
 
         @self.Expression(

@@ -64,6 +64,7 @@ def test_manning_A():
         {"has_nonideal_donnan": True, "has_manning_coion_diffusivity": False},
         {"has_nonideal_donnan": False, "has_manning_coion_diffusivity": True},
         {},  # defaults: Donnan-Manning + Manning-Meares co-ions
+        {"has_activity_potentials": True},
     ],
 )
 def test_options_build_and_solve(opts):
@@ -102,3 +103,32 @@ def test_nonideal_donnan_raises_acid_coion_uptake():
 
     assert h_uptake(has_manning_coion_diffusivity=False) > 2 * h_uptake(
         has_nonideal_donnan=False, has_manning_coion_diffusivity=False)
+
+
+@pytest.mark.unit
+def test_activity_potentials_need_nonideal_donnan():
+    from idaes.core.util.exceptions import ConfigurationError
+    with pytest.raises(ConfigurationError):
+        build(MID, finite_elements=2, unit_class=LugoBMEDUpdated,
+              has_nonideal_donnan=False, has_activity_potentials=True)
+
+
+@pytest.mark.component
+def test_activity_potentials_match_definitions():
+    """With activity potentials, E_BPM uses a_H,acid a_OH,base and the
+    Donnan partition uses the counter-ion solution activity."""
+    m = build(MID, finite_elements=2, unit_class=LugoBMEDUpdated,
+              has_activity_potentials=True)
+    u = m.fs.unit
+    u.initialize()
+    assert_optimal_termination(get_solver().solve(m))
+    x = u.salt.length_domain.last()
+    g = lambda ch, j: math.exp(value(u.ln_gamma_solution[0, x, ch, j]))
+    c = lambda ch, j: value(getattr(u, ch).properties[0, x].conc_mol_phase_comp["Liq", j])
+    rt_f = 8.314462618 * value(u.salt.properties[0, x].temperature) / 96485.33212
+    e = rt_f * math.log(c("acid", "H_+") * g("acid", "H_+") * c("base", "OH_-")
+                        * g("base", "OH_-") / value(u.kw[0, x]))
+    assert value(u.potential_bpm[0, x]) == pytest.approx(e, rel=1e-6)
+    act = c("salt", "Na_+") * g("salt", "Na_+") + c("salt", "H_+") * g("salt", "H_+")
+    lam = value(u.fixed_charge["CEM"]) * (1 + value(u.donnan_coion_ratio[0, x, "CEM", "salt"])) / act
+    assert value(u.donnan_log_partition[0, x, "CEM", "salt"]) == pytest.approx(math.log(lam), rel=1e-6)
