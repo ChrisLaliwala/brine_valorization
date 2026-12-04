@@ -546,49 +546,63 @@ Part of the remaining gap may come from differences between the experiment and t
 
 The low measured acid current efficiency (0.33, against 0.53 for the base) is consistent with an acid-specific loss of this kind.
 
-### 3.10 One diffusivity theory per membrane: Lugo or Kamcev for all ions
+### 3.10 One diffusivity theory for the whole model: Lugo or Kamcev
 
 **Why the earlier default was dropped.** The default of Sections 3.7–3.9 used Manning–Meares (Kamcev et al. 2018, Eq 17) for the co-ions and Lugo's $\exp(-O z^2)$ for the counter-ions of the same membrane. These are two different electrostatic theories. In Manning–Meares, uncondensed counter-ions and co-ions get the same factor $1 - A/3$. The mix instead gave the AEM counter-ions 0.43 and its co-ions 0.90 at mid-batch, which neither theory predicts. Its counter-ion side also carried $\varepsilon_r$, which was calibrated with $\exp(-O z^2)$ (Section 3.4). The mix was chosen from variants run on the same batch, and there is no basis for expecting it to extrapolate to other conditions.
 
-**What replaces it.** `membrane_diffusivity_model` applies one theory to every ion in the AEM and CEM:
-- `lugo`: $\exp(-O z^2)$ for all ions (Lugo Eqs 1–2).
-- `kamcev`: Kamcev et al. (2018) Eq 17 for co-ions and Eq 16 for counter-ions (Section 2.1a; reference document Eq 14).
+**What replaces it.** `membrane_diffusivity_model` applies one theory to every ion in every membrane phase: the AEM, the CEM and both BPM layers.
+- `lugo`: $\exp(-O z^2)$ for all ions (Lugo Eqs 1–2; Fan et al. 2022 for the BPM layers).
+- `kamcev`: Kamcev et al. (2018) Eq 17 for co-ions and Eq 16 for counter-ions (Section 2.1a; reference document Eq 14). $\varepsilon_r$ is then not used anywhere.
 
-The BPM layers keep $\exp(-O z^2)$ in both. They belong to Lugo's BPM model (Fan et al. 2022), whose $\varepsilon_r$ and transition thickness were calibrated with it.
+$\xi_{\mathrm{H^+}}$ (default 1) acts on the AEM only, in both options. The BPM layers have no H⁺ co-ion leakage term: water splitting carries the BPM current not carried by salt ions.
 
-**The one new parameter, $\alpha$, calibrated without batch data.** Eq 16 has one adjustable parameter: $\alpha$, the mobility of condensed counter-ions relative to the solution ($D_{cond} = \alpha D/3$, Kamcev Eq 15). Kamcev fitted it to the conductivity of his membranes and found 0.68 (CR61), 0.38 (AR103) and 0.66 (AR204) (Table 2). We calibrate it the same way $\varepsilon_r$ was calibrated in Section 3.4: the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1: AEM AR103TP 5.1 Ω cm², CEM CR63TP 7.5 Ω cm²). The model's own equations are evaluated for that test, at 25 °C with 0.1 M NaCl on both faces: Donnan–Manning with $\gamma_\pm$ = 0.778, Eqs 16–17, and Nernst–Einstein conductivity.
+**The one new parameter, $\alpha$, calibrated without batch data.** Eq 16 has one adjustable parameter: $\alpha$, the mobility of condensed counter-ions relative to the solution ($D_{cond} = \alpha D/3$, Kamcev Eq 15). Kamcev fitted it to the conductivity of his membranes: 0.68 (CR61), 0.38 (AR103) and 0.66 (AR204) (Table 2). We calibrate it the way $\varepsilon_r$ was calibrated in Section 3.4, against the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1):
+- AEM AR103TP: 5.1 Ω cm²;
+- CEM CR63TP: 7.5 Ω cm²;
+- BPM: 3.2 Ω cm², the average of the two layer membranes CR61N and AR103N, so 6.4 Ω cm² for the pair.
 
-| | AEM (Ω cm²) | CEM (Ω cm²) |
-|---|---|---|
-| Manufacturer, 0.1 N NaCl | 5.1 | 7.5 |
-| Lugo, $\varepsilon_r$ = 47 / 57 (fitted to these) | 5.1 | 7.5 |
-| Kamcev, $\alpha$ = 0 | 5.0 | 9.0 |
-| Kamcev, $\alpha$ = 0.38 | 1.4 | 1.6 |
-| Kamcev, $\alpha$ = 0.68 | 0.9 | 0.9 |
-| Kamcev, $\alpha$ = 0, $\xi_M$ = 2.2 / 1.8 (Kamcev Table 2, AR103 / CR61) | 5.5 | 8.1 |
+The model's own equations are evaluated for that test, at 25 °C with 0.1 M NaCl on both faces: Donnan–Manning with $\gamma_\pm$ = 0.778, Eqs 16–17, and Nernst–Einstein conductivity. Each BPM layer is treated as a free-standing membrane, 300 µm thick.
 
-The condensed term has no tortuosity factor, so even a small $\alpha$ dominates. Any $\alpha > 0$ makes the AEM more conductive than the manufacturer value. The CEM fits at $\alpha$ = 0.016. **$\alpha$ = 0 is adopted.** It is Manning's original limit, in which condensed counter-ions do not move. It reproduces both resistances to within 20 % with no fitted parameter, and $\varepsilon_r$ of the AEM and CEM then plays no role.
+| | AEM (Ω cm²) | CEM (Ω cm²) | BPM layer pair (Ω cm²) |
+|---|---|---|---|
+| Manufacturer, 0.1 N NaCl | 5.1 | 7.5 | 6.4 |
+| Lugo ($\varepsilon_r$ = 47 / 57 / 60) | 5.1 | 7.5 | 5.4 |
+| Kamcev, $\alpha$ = 0 | 5.0 | 9.0 | 7.9 |
+| Kamcev, $\alpha$ = 0.38 | 1.4 | 1.6 | 3.1 |
+| Kamcev, $\alpha$ = 0.68 | 0.9 | 0.9 | 2.1 |
+| Kamcev, $\alpha$ = 0, $\xi_M$ = 2.2 / 1.8 (Kamcev Table 2, AR103 / CR61) | 5.5 | 8.1 | |
 
-**Caveat.** Kamcev's own diffusion data for the older CR61/AR103/AR204 membranes contradict $\alpha$ = 0. With $\alpha$ = 0, counter-ions diffuse more slowly than co-ions ($D^m_{ct}/D^m_{co} = f_u D_{ct}/D_{co}$; at mid-batch 0.029 against 0.049 relative to solution in the AEM). Kamcev measured the opposite, which is why he added $\alpha$. Either the TP membranes (or the manufacturer's resistance test) differ from Kamcev's samples, or the model's structural inputs are off, for example $\theta_w$ (0.38 / 0.30 here from IEC, water content and an assumed 1200 kg m⁻³ polymer density, against Kamcev's 0.40 / 0.50 for AR103 / CR61). The data available here cannot tell these apart. The Kamcev Table 2 values are therefore also run below, as the literature alternative.
+The condensed term has no tortuosity factor, so even a small $\alpha$ dominates. Fitted separately, $\alpha$ would be below 0 for the AEM, 0.016 for the CEM and 0.055 for the BPM layers. **$\alpha$ = 0 is adopted for all four phases.** It is Manning's original limit, in which condensed counter-ions do not move. With no fitted parameter it reproduces all three manufacturer values to within 23 % (AEM 2 % low, CEM 20 % and BPM layer pair 23 % high).
 
-**Batch results.** Calibrated Lugo batch (`--leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`), with the BPM transition thickness and $V_{el}$ of Section 3.4 unchanged. MARD and MAD are taken against the experiment (SI Table A1, Fig 3a), 45–180 min; the stress test is that of Section 3.7 (40 cold starts).
+**Caveat.** Kamcev's own diffusion data contradict $\alpha$ = 0. His samples are the older CR61/AR103/AR204, the same families as the BPM layers. With $\alpha$ = 0, counter-ions diffuse more slowly than co-ions ($D^m_{ct}/D^m_{co} = f_u D_{ct}/D_{co}$; at mid-batch in the AEM, 0.029 against 0.049 relative to solution). Kamcev measured the opposite, which is why he added $\alpha$. Either these membranes (or the manufacturer's resistance test) differ from Kamcev's samples, or the model's structural inputs are off. One example is $\theta_w$: 0.38 / 0.30 here for the AEM / CEM, from IEC, water content and an assumed 1200 kg m⁻³ polymer density, against Kamcev's 0.40 / 0.50 for AR103 / CR61. The data here cannot tell these apart. The Kamcev Table 2 values are therefore also run below, as the literature alternative: 0.38 for the AEM and the anion-exchange layer (AR103 family), and 0.68 for the CEM and the cation-exchange layer (CR61 family).
 
-| IEM diffusivities | Fitted parameters | Acid MARD | Base MARD | $V_{app}$ MAD (V) | $V_{stack}$ vs $V_{cell}$ MAD (V) | H⁺ / OH⁻ at 180 min (mol m⁻³) | CE acid / base | Stress OK |
+**Recalibration of the stack voltage.** With the BPM layers on Kamcev, $R_{BPM}$ rises from 9.35 to 9.88 × 10⁻⁴ Ω m² at 15 min. The BPM transition thickness was refit as in Section 3.4, by $V_{stack}$ MAD against the measured $V_{cell}$:
+
+| $2l$ (nm) | 3.5 | 4.0 | **4.5** | 5.0 | 5.5 |
+|---|---|---|---|---|---|
+| $V_{stack}$ MAD (V) | 0.44 | 0.35 | **0.33** | 0.41 | 0.53 |
+
+The minimum stays at the existing 4.5 nm. At 4.5 nm the electrode voltage implied by $V_{applied,exp} - V_{applied}$ is 6.24 V, against the default 6.3 V; the 0.06 V difference is not significant. **Both calibrated values therefore serve both options**, and the defaults do not depend on the option.
+
+**Batch results.** Calibrated Lugo batch (`--leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`, $2l$ = 4.5 nm, $V_{el}$ = 6.3 V). MARD and MAD are taken against the experiment (SI Table A1, Fig 3a), 45–180 min. CE is the cumulative current efficiency at 180 min. The stress test is that of Section 3.7 (40 cold starts).
+
+| Membrane diffusivities | Fitted parameters | Acid MARD | Base MARD | $V_{app}$ MAD (V) | $V_{stack}$ vs $V_{cell}$ MAD (V) | H⁺ / OH⁻ at 180 min (mol m⁻³) | CE acid / base | Stress OK |
 |---|---|---|---|---|---|---|---|---|
 | experiment | | | | | | 1772 / 1949 | 0.33 / 0.53 | |
-| earlier default (mixed) | none new | 13 % | 5 % | 0.10 | 0.32 | 1847 / 1865 | 0.47 / 0.50 | 40/40 |
-| `lugo`, all ions | none new | 25 % | 5 % | 0.26 | 0.39 | 2104 / 2090 | 0.58 / 0.59 | 37/40 |
-| **`kamcev`, $\alpha$ = 0 (default)** | **none** | **17 %** | **3 %** | **0.11** | **0.31** | 1915 / 1942 | 0.50 / 0.53 | 37/40 |
-| `kamcev`, $\alpha$ = 0.38 / 0.68 (Kamcev Table 2) | none (literature) | 26 % | 5 % | 1.33 | 1.34 | 2077 / 2028 | 0.60 / 0.61 | not run |
+| earlier default (mixed in the IEMs) | none new | 13 % | 5 % | 0.10 | 0.32 | 1847 / 1865 | 0.47 / 0.50 | 40/40 |
+| `lugo`, all membranes | none new | 25 % | 5 % | 0.26 | 0.39 | 2104 / 2090 | 0.58 / 0.59 | 37/40 |
+| **`kamcev`, $\alpha$ = 0, all membranes (default)** | **none** | **16 %** | **4 %** | **0.09** | **0.33** | 1879 / 1891 | 0.49 / 0.52 | 37/40 |
+| `kamcev`, Kamcev Table 2 $\alpha$, all membranes | none (literature) | 23 % | 4 % | 1.49 | 1.51 | 1988 / 1898 | 0.57 / 0.58 | not run |
 
-The plots are `analysis/lugo_bmed_validation/results/diffusivity_fig2_concentrations.png`, for the three single-theory runs, and `diffusivity_fig3_voltages_resistances.png`, for the default.
+For reference, Kamcev with $\alpha$ = 0 in the AEM and CEM only (BPM layers on Lugo) gave 17 % / 3 % / 0.11 V / 0.31 V.
 
-- **Kamcev with $\alpha$ = 0** is the most accurate single-theory model. It needs no fitted parameter beyond the BPM and electrode calibration of Section 3.4. The base is within 3 %; the acid is 8 % high at 180 min and 17 % on average, mostly from the early-time gap of Section 3.7. The voltages match as well as before: the IEM resistances barely change at batch conditions (1.69 → 1.01 × 10⁻³ Ω m² per triplet including the BPM, against 1.74 → 1.02 × 10⁻³), so Section 3.4 needs no recalibration.
-- **Lugo for all ions** leaks too little H⁺ through the AEM. The Lugo factor $e^{-O}$ = 0.43 suppresses the co-ion H⁺ as much as the counter-ions, so the acid comes out 25 % high. Lugo compensates with a fitted $\xi_{\mathrm{H^+}}$.
-- **Kamcev with the Table 2 $\alpha$** makes the IEMs 3.5–8 times more conductive (in the 0.1 N test). $V_{stack}$ falls to 7.5 → 7.2 V against a measured 8.8 → 8.7 V, and the acid gets worse (26 %). The faster counter-ions take a larger share of the AEM current, so less H⁺ leaks. Matching the voltage would need the BPM and electrode calibration redone, and the acid would still be off.
+The plots are `analysis/lugo_bmed_validation/results/diffusivity_fig2_concentrations.png` (the three single-theory runs) and `diffusivity_fig3_voltages_resistances.png` (the default).
+
+- **Kamcev with $\alpha$ = 0** is the most accurate single-theory model. It needs no fitted parameter beyond the BPM transition and electrode calibration of Section 3.4, which it leaves unchanged. The base is within 4 %; the acid is 6 % high at 180 min and 16 % on average, mostly from the early-time gap of Section 3.7. Moving the BPM layers to Kamcev raises the BPM salt leakage, because the co-ion factor rises from $e^{-O}$ ≈ 0.62–0.66 to $1 - A/3$ ≈ 0.87. At the mid-batch state of `validation/electroneutrality.py` the leakage goes from 21.5 to 24.2 A m⁻². This lowers both products slightly (acid 1915 → 1879, base 1942 → 1891 mol m⁻³).
+- **Lugo for all membranes** leaks too little H⁺ through the AEM. $e^{-O}$ = 0.43 suppresses the co-ion H⁺ as much as the counter-ions, so the acid comes out 25 % high. Lugo compensates with a fitted $\xi_{\mathrm{H^+}}$.
+- **Kamcev with the Table 2 $\alpha$** makes every membrane 2.5–8 times more conductive in the 0.1 N test. $V_{stack}$ falls to 7.3 → 7.1 V against a measured 8.8 → 8.7 V, and the acid gets worse (23 %). The faster counter-ions take a larger share of the AEM current, so less H⁺ leaks. Matching the voltage would need the BPM and electrode calibration redone, and the acid would still be off.
 - **Robustness.** Both single-theory models fail the same 3 of 40 cold starts, all in `initialize()`: dilute acid (1.7–59 mM HCl) at 650–960 A m⁻², two of them with 0.24–0.28 M NaCl in the acid. The mixed model passed all 40. The jump test gives 21/40 for Kamcev $\alpha$ = 0, the same as the mixed model. In the batch every step solves; the only re-initializations are at 1–2 min, as in every earlier variant. With $\alpha > 0$, neither `initialize()` from the deionized start nor the t = 0 supply-limit search converges directly. That run was made with `run_kamcev_alpha.py`, which does both at $\alpha$ = 0 and then steps $\alpha$ up; the solved states are those of the target $\alpha$.
 
-**Adopted.** `membrane_diffusivity_model="kamcev"` with $\alpha$ = 0 (`condensed_mobility_factor`), $\xi_M$ = 2 and $\xi_{\mathrm{H^+}}$ = 1. The earlier mixed option no longer exists. `membrane_diffusivity_model="lugo"` (optionally with a fitted $\xi_{\mathrm{H^+}}$) remains available for comparison with Lugo.
+**Adopted.** `membrane_diffusivity_model="kamcev"` with $\alpha$ = 0 in all four phases (`condensed_mobility_factor`), $\xi_M$ = 2, $\xi_{\mathrm{H^+}}$ = 1, $2l$ = 4.5 nm and $V_{el}$ = 6.3 V. The mixed option no longer exists. `membrane_diffusivity_model="lugo"` (optionally with a fitted $\xi_{\mathrm{H^+}}$) remains available for comparison with Lugo.
 
-**Extrapolation.** Each option now rests on a single theory. Kamcev's was derived and tested for 1:1 salts (NaCl, 0.01–1 M). Applying one $f_u$ and $\alpha$ to all counter-ions of the HCl + NaCl and NaOH + NaCl mixtures is our extension. With $\alpha$ = 0 it introduces no assumption about the relative mobility of condensed H⁺, Na⁺, Cl⁻ and OH⁻.
-
+**Extrapolation.** Each option now rests on a single theory throughout the stack. Kamcev's was derived and tested for 1:1 salts (NaCl, 0.01–1 M). Applying one $f_u$ and $\alpha$ to all counter-ions of the HCl + NaCl and NaOH + NaCl mixtures is our extension. With $\alpha$ = 0 it introduces no assumption about the relative mobility of condensed H⁺, Na⁺, Cl⁻ and OH⁻. $\xi_M$ = 2 is used for all four phases, against Kamcev's 1.8–2.5 for these families.
