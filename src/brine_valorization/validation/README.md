@@ -3,7 +3,7 @@
 This folder runs two models on the Lugo et al. (2026) bench experiment (Table 1):
 
 - the NMSU bipolar-membrane electrodialysis model, [`unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py), with the parameters of [`unit_models/bpmed.py`](../unit_models/bpmed.py);
-- the updated model, [`unit_models/lugo_bmed_updated.py`](../unit_models/lugo_bmed_updated.py), at its adopted defaults (Kamcev diffusivities with $\alpha$ = 0, `lugo_bmed_updated.md` Section 3.10).
+- the updated model, [`unit_models/lugo_bmed_updated.py`](../unit_models/lugo_bmed_updated.py), at its adopted defaults (Kamcev diffusivities with $\alpha$ = 0 in every membrane, BPM layers included; `lugo_bmed_updated.md` Section 3.10).
 
 Both are compared with the experiment and the Lugo model (SI Table A1, Fig 3). [`electroneutrality.md`](electroneutrality.md) explains the NMSU charge imbalance and how the updated model removes it.
 
@@ -56,18 +56,18 @@ At 180 min, the tank concentrations in mol m⁻³ are:
 
 | | Experiment | Lugo model | Updated model | NMSU model |
 |---|---|---|---|---|
-| Acid H⁺ | 1772 | 1771 | 1915 (+8 %) | 2607 (+47 %) |
-| Base OH⁻ | 1949 | 1896 | 1942 (−0.4 %) | 4621 (+137 %) |
+| Acid H⁺ | 1772 | 1771 | 1879 (+6 %) | 2607 (+47 %) |
+| Base OH⁻ | 1949 | 1896 | 1891 (−3 %) | 4621 (+137 %) |
 
-The NMSU model overpredicts mainly because it has no H⁺/OH⁻ leakage. bpmed.py sets $t = D = 0$ for H⁺ and OH⁻ in the AEM and CEM, so both products reach about 100 % current efficiency: 6.95 mol each, the Faradaic maximum. The updated model reaches 50 % (acid) and 53 % (base).
+The NMSU model overpredicts mainly because it has no H⁺/OH⁻ leakage. bpmed.py sets $t = D = 0$ for H⁺ and OH⁻ in the AEM and CEM, so both products reach about 100 % current efficiency: 6.95 mol each, the Faradaic maximum. The updated model reaches 49 % (acid) and 52 % (base).
 
-The NMSU model also moves water differently. After 180 min its tanks hold 0.43 L (salt), 2.37 L (acid) and 1.20 L (base). The updated model gives 0.89 / 1.52 / 1.59 L; the experiment (SI Fig C1) gives about 1.74 / 0.99 / 1.61 L. The NMSU base OH⁻ also includes the uncompensated charge of Section 7 of `electroneutrality.md`.
+The NMSU model also moves water differently. After 180 min its tanks hold 0.43 L (salt), 2.37 L (acid) and 1.20 L (base). The updated model gives 0.88 / 1.52 / 1.60 L; the experiment (SI Fig C1) gives about 1.74 / 0.99 / 1.61 L. The NMSU base OH⁻ also includes the uncompensated charge of Section 7 of `electroneutrality.md`.
 
 ### Lugo Fig 3: stack voltage and resistances
 
 ![Fig 3 comparison](figures/fig3_voltage_resistance_nmsu_vs_updated.png)
 
-- **Updated model:** applied voltage 17.0 → 15.1 V, within the experimental error bars (16.4 → 14.9 V). Between the end CEMs it gives 10.1 → 8.2 V, against a measured V_cell of 8.8 → 8.7 V.
+- **Updated model:** applied voltage 17.2 → 15.1 V, within the experimental error bars (16.4 → 14.9 V). Between the end CEMs it gives 10.2 → 8.3 V, against a measured V_cell of 8.8 → 8.7 V.
 - **NMSU model:** 40.3 → 38.6 V, about 2.5 times the experiment. Its total areal resistance of 0.060 Ω m² comes from:
   - the empirical BPM-plus-IEM term $(0.108/\sum c_{mass} + 0.0492)/5$, which levels off at 0.0099 Ω m² per triplet (30 V for 5 triplets at 600 A m⁻²);
   - the 0.01 Ω m² electrode resistance (6 V).

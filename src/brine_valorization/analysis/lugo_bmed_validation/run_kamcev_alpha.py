@@ -5,6 +5,9 @@ Section 3.10).
     python run_kamcev_alpha.py ALPHA_AEM ALPHA_CEM OUT.csv
     python run_kamcev_alpha.py 0.38 0.68 results/kamcev_tab2.csv
 
+ALPHA_AEM also applies to the BPM anion-exchange layer and ALPHA_CEM to the
+cation-exchange layer (Kamcev Table 2: AR103 0.38, CR61 0.68).
+
 Initialization starts at alpha = 0 and steps alpha up. At t = 0 (deionized
 acid and base, ~1e5 V at 600 A/m2) the supply-limit search is done at
 alpha = 0, as in the alpha = 0 batch, and alpha is then stepped to its
@@ -17,7 +20,8 @@ from watertap.core.solvers import get_solver
 import lugo_batch as LB
 from brine_valorization.unit_models.lugo_bmed_updated import LugoBMEDUpdatedData
 
-ALPHA = {"AEM": float(sys.argv[1]), "CEM": float(sys.argv[2])}
+ALPHA = {"AEM": float(sys.argv[1]), "AEL": float(sys.argv[1]),
+         "CEM": float(sys.argv[2]), "CEL": float(sys.argv[2])}
 
 def step_alpha(u, solver, n=20):
     for k in range(1, n + 1):

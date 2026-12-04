@@ -41,7 +41,7 @@ $$
 \theta_{w,m} = \frac{w_m/\rho_w}{w_m/\rho_w + (1-w_m)/\rho_p}, \qquad X_m = \mathrm{IEC}_m\,\frac{1-w_m}{w_m}\,\rho_w \tag{2}
 $$
 
-*Code:* [`water_volume_fraction`](../lugo_bmed_updated.py#L722-L726) (lugo_bmed_updated.py L722–726), [`fixed_charge`](../lugo_bmed_updated.py#L728-L738) (lugo_bmed_updated.py L728–738)
+*Code:* [`water_volume_fraction`](../lugo_bmed_updated.py#L726-L730) (lugo_bmed_updated.py L726–730), [`fixed_charge`](../lugo_bmed_updated.py#L732-L742) (lugo_bmed_updated.py L732–742)
 
 *Source:* ours: volume additivity of water and dry polymer, with IEC and water content from Lugo 2026 Table 1. $X$ uses only IEC and $w$; $\rho_p$ enters only $\theta_w$.
 
@@ -53,7 +53,7 @@ $$
 \eta_w(t) = \frac{t + 246}{(0.05594\,t + 5.2842)\,t + 137.37} \tag{3}
 $$
 
-*Code:* [`_eta_water`](../lugo_bmed_updated.py#L759-L761) (lugo_bmed_updated.py L759–761)
+*Code:* [`_eta_water`](../lugo_bmed_updated.py#L763-L765) (lugo_bmed_updated.py L763–765)
 
 *Source:* Laliberté 2009, Eq 6.
 
@@ -63,7 +63,7 @@ $$
 f_T = \frac{T}{298.15\ \mathrm{K}}\,\frac{\eta_w(25)}{\eta_w(t)}, \qquad f_\nu = \frac{\eta_w(t)}{\eta_w(25)}, \qquad f_{ERS} = \frac{\kappa_{ERS}(t)}{\kappa_{ERS}(24)} \tag{4}
 $$
 
-*Code:* [`diffusivity_temperature_factor`](../lugo_bmed_updated.py#L763-L773) (lugo_bmed_updated.py L763–773), [`viscosity_temperature_factor`](../lugo_bmed_updated.py#L789-L794) (lugo_bmed_updated.py L789–794), [`ers_conductivity_temperature_factor`](../lugo_bmed_updated.py#L777-L787) (lugo_bmed_updated.py L777–787)
+*Code:* [`diffusivity_temperature_factor`](../lugo_bmed_updated.py#L767-L777) (lugo_bmed_updated.py L767–777), [`viscosity_temperature_factor`](../lugo_bmed_updated.py#L793-L798) (lugo_bmed_updated.py L793–798), [`ers_conductivity_temperature_factor`](../lugo_bmed_updated.py#L781-L791) (lugo_bmed_updated.py L781–791)
 
 *Source:* $f_T$: Stokes–Einstein scaling (Lugo 2026 §2.2.1 corrects for temperature but prints no equation); $f_\nu$: ours (constant density); $f_{ERS}$: McCleskey 2012, Eqs 7–8.
 
@@ -73,7 +73,7 @@ $$
 \mathrm{p}K_w = \frac{4470.99}{T} - 6.0875 + 0.01706\,T, \qquad K_w = 10^{6-\mathrm{p}K_w}\ \mathrm{mol^2\,m^{-6}} \tag{5}
 $$
 
-*Code:* [`kw`](../lugo_bmed_updated.py#L747-L757) (lugo_bmed_updated.py L747–757)
+*Code:* [`kw`](../lugo_bmed_updated.py#L751-L761) (lugo_bmed_updated.py L751–761)
 
 *Source:* Harned & Robinson 1940, Table II, Eq 5a ($\Delta F^\circ = 20454.96 - 27.8506\,T + 0.078050\,T^2$ cal mol⁻¹) divided by $2.303RT$. Gives 13.995 at 25 °C (measured 13.9965).
 
@@ -85,7 +85,7 @@ $$
 \pi_{ch} = \phi\,RT\sum_j C_{j,ch} \tag{6}
 $$
 
-*Code:* [`osmotic_pressure`](../lugo_bmed_updated.py#L886-L896) (lugo_bmed_updated.py L886–896)
+*Code:* [`osmotic_pressure`](../lugo_bmed_updated.py#L894-L904) (lugo_bmed_updated.py L894–904)
 
 *Source:* van 't Hoff relation; $\phi = 1$ is our choice.
 
@@ -95,7 +95,7 @@ $$
 \Lambda_j = \lambda^0_j(t) - \frac{A_j(t)\sqrt I}{1 + B_j\sqrt I}, \qquad \kappa_{ch} = 0.1\sum_j \Lambda_j\, m_j\ \ \mathrm{S\,m^{-1}} \tag{7}
 $$
 
-*Code:* [`conductivity_solution`](../lugo_bmed_updated.py#L898-L916) (lugo_bmed_updated.py L898–916), [`MCCLESKEY_COEFFS`](../lugo_bmed.py#L202-L208) (lugo_bmed.py L202–208), [`mccleskey_conductivity`](../lugo_bmed.py#L212-L230) (lugo_bmed.py L212–230)
+*Code:* [`conductivity_solution`](../lugo_bmed_updated.py#L906-L924) (lugo_bmed_updated.py L906–924), [`MCCLESKEY_COEFFS`](../lugo_bmed.py#L202-L208) (lugo_bmed.py L202–208), [`mccleskey_conductivity`](../lugo_bmed.py#L212-L230) (lugo_bmed.py L212–230)
 
 *Source:* McCleskey 2012, Eqs 7–8 and Table 1 (0.1 converts mS cm⁻¹ to S m⁻¹).
 
@@ -105,7 +105,7 @@ $$
 \ln\gamma_M = \mathcal F + \sum_a m_a(2B_{Ma} + Z C_{Ma}) + \sum_{c\ne M} m_c\Big(2\theta_{Mc} + \sum_a m_a\psi_{Mca}\Big) + m_{\mathrm{Cl}}m_{\mathrm{OH}}\psi_{M\,\mathrm{Cl\,OH}} + \sum_c\sum_a m_c m_a C_{ca} \tag{8}
 $$
 
-*Code:* [`ln_gamma`](../pitzer.py#L60-L113) (pitzer.py L60–113), [`ln_gamma_solution`](../lugo_bmed_updated.py#L938-L947) (lugo_bmed_updated.py L938–947), [`eq_ln_gamma_solution`](../lugo_bmed_updated.py#L963-L971) (lugo_bmed_updated.py L963–971)
+*Code:* [`ln_gamma`](../pitzer.py#L60-L113) (pitzer.py L60–113), [`ln_gamma_solution`](../lugo_bmed_updated.py#L946-L955) (lugo_bmed_updated.py L946–955), [`eq_ln_gamma_solution`](../lugo_bmed_updated.py#L971-L979) (lugo_bmed_updated.py L971–979)
 
 *Source:* Harvie 1984, Eqs A.3b (cations) and A.3c (anions). Parameters from PHREEQC `pitzer.dat` (as shipped with Reaktoro 2.13; values identical). The 25 °C HCl and NaOH $\beta^{(0)}$, $\beta^{(1)}$, $C^\phi$ and the $\theta$, $\psi$ mixing terms equal Harvie 1984, Tables 1–2; the temperature-dependent NaCl set is Appelo 2015, Table 1. Agrees with Reaktoro to within 0.4 % (`tests/test_lugo_bmed_options.py`).
 
@@ -147,23 +147,23 @@ $$
 O_m = \frac{\theta\, e^4\,(N_A\,\theta_{w,m} X_m)^{2/3}}{16\pi^4(\varepsilon_0\varepsilon_{r,m})^2(k_BT)^2} \tag{12}
 $$
 
-*Code:* [`obstruction_factor`](../lugo_bmed_updated.py#L796-L815) (lugo_bmed_updated.py L796–815)
+*Code:* [`obstruction_factor`](../lugo_bmed_updated.py#L800-L819) (lugo_bmed_updated.py L800–819)
 
 *Source:* Lugo 2026, Eq 2 (= Fan 2022, Eq 3b); $\theta = 5.48$ from the same sources.
 
-Membrane-phase diffusivities. `membrane_diffusivity_model` selects one theory for every ion in the AEM and CEM, counter-ions and co-ions alike. The BPM layers always use Eq 13. $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`, default 1) multiplies $D^m_{\mathrm{H^+}}$ in the AEM in both forms.
+Membrane-phase diffusivities. `membrane_diffusivity_model` selects one theory for every ion in every membrane phase (AEM, CEM and both BPM layers), counter-ions and co-ions alike. $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`, default 1) multiplies $D^m_{\mathrm{H^+}}$ in the AEM only, in both forms.
 
-`membrane_diffusivity_model="lugo"` (and the BPM layers): Mackie–Meares tortuosity and the electrostatic factor of Fan 2022,
+`membrane_diffusivity_model="lugo"`: Mackie–Meares tortuosity and the electrostatic factor of Fan 2022,
 
 $$
 D^m_{j} = D_j\, f_T\,\tau_m\, e^{-O_m z_j^2}, \qquad \tau_m = \Big(\frac{\theta_{w,m}}{2-\theta_{w,m}}\Big)^2 \tag{13}
 $$
 
-*Code:* [`diffusivity_membrane`](../lugo_bmed_updated.py#L843-L878) (lugo_bmed_updated.py L843–878)
+*Code:* [`diffusivity_membrane`](../lugo_bmed_updated.py#L847-L886) (lugo_bmed_updated.py L847–886)
 
 *Source:* Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). $\xi_{\mathrm{H^+}}$ follows Lugo 2026 §3.1, which prints no equation.
 
-`membrane_diffusivity_model="kamcev"` (default): Manning–Meares. Co-ions (first line) feel the polymer's electrostatic field and the tortuosity. Of the counter-ions, a fraction $f_u$ is uncondensed and moves like a co-ion; the condensed fraction $1 - f_u$ moves along the polymer chains with $\alpha_m D_j/3$ (`condensed_mobility_factor`), without the tortuosity factor (second line). $\xi_M$ is the Manning parameter and $\bar r$ the mean co-ion ratio (Eq 15) of the membrane's two faces:
+`membrane_diffusivity_model="kamcev"` (default): Manning–Meares. Co-ions (first line) feel the polymer's electrostatic field and the tortuosity. Of the counter-ions, a fraction $f_u$ is uncondensed and moves like a co-ion; the condensed fraction $1 - f_u$ moves along the polymer chains with $\alpha_m D_j/3$ (`condensed_mobility_factor`), without the tortuosity factor (second line). $\xi_M$ is the Manning parameter and $\bar r$ the co-ion ratio (Eq 15): the mean of the two faces of the AEM or CEM, and the value at the channel face of a BPM layer (its other face is the transition region):
 
 $$
 \begin{aligned}
@@ -173,13 +173,13 @@ E_m &= 1 - \tfrac13 A\big(1 + 2\xi_M\bar r\big), \qquad A(s) = \sum_{(m_1,m_2)\n
 \end{aligned} \tag{14}
 $$
 
-*Code:* [`diffusivity_membrane`](../lugo_bmed_updated.py#L843-L878) (lugo_bmed_updated.py L843–878), [`condensed_mobility_factor`](../lugo_bmed_updated.py#L627-L638) (lugo_bmed_updated.py L627–638), [`_manning_A`](../lugo_bmed_updated.py#L127-L128) (lugo_bmed_updated.py L127–128), [`_R2`](../lugo_bmed_updated.py#L123-L124) (lugo_bmed_updated.py L123–124)
+*Code:* [`diffusivity_membrane`](../lugo_bmed_updated.py#L847-L886) (lugo_bmed_updated.py L847–886), [`condensed_mobility_factor`](../lugo_bmed_updated.py#L629-L642) (lugo_bmed_updated.py L629–642), [`_manning_A`](../lugo_bmed_updated.py#L127-L128) (lugo_bmed_updated.py L127–128), [`_R2`](../lugo_bmed_updated.py#L123-L124) (lugo_bmed_updated.py L123–124)
 
-*Source:* Kamcev 2018, Eq 17 (co-ions), Eq 16 with Eqs 14–15 (counter-ions, $D_{cond} = \alpha D/3$), Eq 13 (the function $A$) and p 5525 ($f_u$ for 1:1 electrolytes). Ours: evaluating $A$ and $f_u$ at the mean $\bar r$ of the two faces; one $f_u$ and $\alpha$ for all counter-ions of the mixed electrolyte (Kamcev treats NaCl alone); the default $\alpha = 0$; the truncated lattice sum.
+*Source:* Kamcev 2018, Eq 17 (co-ions), Eq 16 with Eqs 14–15 (counter-ions, $D_{cond} = \alpha D/3$), Eq 13 (the function $A$) and p 5525 ($f_u$ for 1:1 electrolytes). Ours: evaluating $A$ and $f_u$ at the mean $\bar r$ of the two faces (at the channel face for a BPM layer); applying them to the BPM layers; one $f_u$ and $\alpha$ for all counter-ions of the mixed electrolyte (Kamcev treats NaCl alone); the default $\alpha = 0$; the truncated lattice sum.
 
 Kamcev writes the argument of $A$ and $f_u$ with his $X = C^m_A/C^m_s$, the fixed charge over the sorbed salt. That is $1/\bar r$ here, so his $A(1; X/\xi)$ is $A(1 + 2\xi_M\bar r)$ and his $f_u = (X/\xi + 1)/(X + 1)$ is the $f_u$ above.
 
-The default $\alpha_m = 0$ is Manning's original limit, in which condensed counter-ions do not move. It reproduces the manufacturer resistances in 0.1 N NaCl (AEM 5.0 against 5.1 Ω cm², CEM 9.0 against 7.5 Ω cm²) with no fitted parameter. Kamcev's fitted values for older membranes of the same families (0.38 for AR103, 0.68 for CR61, Table 2) make the membranes 3.5–8 times more conductive than the manufacturer values. `lugo_bmed_updated.md` Section 3.10 has the comparison.
+The default $\alpha_m = 0$ is Manning's original limit, in which condensed counter-ions do not move. It reproduces the manufacturer resistances in 0.1 N NaCl (AEM 5.0 against 5.1 Ω cm², CEM 9.0 against 7.5 Ω cm², BPM layer pair 7.9 against 6.4 Ω cm²) with no fitted parameter. Kamcev's fitted values for older membranes of the same families (0.38 for AR103, 0.68 for CR61, Table 2) make the membranes 2.5–8 times more conductive than the manufacturer values. `lugo_bmed_updated.md` Section 3.10 has the comparison.
 
 The lattice sum is evaluated as $\sum_{n\le30} r_2(n)/(\pi n + s)^2 + 1/(30.5\pi + s)$, where $r_2(n)$ counts the lattice points with $m_1^2 + m_2^2 = n$ (error < 2×10⁻⁴).
 
@@ -191,7 +191,7 @@ $$
 \ln r + \ln\Big(\frac1{\xi_M} + r\Big) - \frac1{1+2\xi_M r} = \ln\frac{a_{ct}\,a_{co}}{X^2}, \qquad a_{ct} = \sum_{k\in ct}\gamma_k C_k,\quad a_{co} = \sum_{k\in co}\gamma_k C_k \tag{15}
 $$
 
-*Code:* [`donnan_log_coion_ratio`](../lugo_bmed_updated.py#L822-L830) (lugo_bmed_updated.py L822–830), [`donnan_manning_homotopy`](../lugo_bmed_updated.py#L832-L837) (lugo_bmed_updated.py L832–837), [`eq_donnan_manning`](../lugo_bmed_updated.py#L985-L1004) (lugo_bmed_updated.py L985–1004), [`_activity_sums`](../lugo_bmed_updated.py#L973-L981) (lugo_bmed_updated.py L973–981)
+*Code:* [`donnan_log_coion_ratio`](../lugo_bmed_updated.py#L826-L834) (lugo_bmed_updated.py L826–834), [`donnan_manning_homotopy`](../lugo_bmed_updated.py#L836-L841) (lugo_bmed_updated.py L836–841), [`eq_donnan_manning`](../lugo_bmed_updated.py#L993-L1012) (lugo_bmed_updated.py L993–1012), [`_activity_sums`](../lugo_bmed_updated.py#L981-L989) (lugo_bmed_updated.py L981–989)
 
 *Source:* Kitto 2022, Eqs 16, 17, 19 and 20 (Donnan–Manning, 1:1 electrolyte, $\xi_M \ge 1$), written in $\ln r$. The continuation parameter (0 gives ideal Donnan) is ours.
 
@@ -201,7 +201,7 @@ $$
 C^m_j = X(1+r)\frac{\gamma_jC_j}{a_{ct}}\ \ (j\in ct), \qquad C^m_j = X r\,\frac{\gamma_jC_j}{a_{co}}\ \ (j\in co) \tag{16}
 $$
 
-*Code:* [`conc_membrane`](../lugo_bmed_updated.py#L1018-L1041) (lugo_bmed_updated.py L1018–1041)
+*Code:* [`conc_membrane`](../lugo_bmed_updated.py#L1026-L1049) (lugo_bmed_updated.py L1026–1049)
 
 *Source:* membrane electroneutrality $C^m_{ct} = X + C^m_{co}$ (Kitto 2022, stated with Eq 16); the split of each total by solution activity is ours.
 
@@ -211,7 +211,7 @@ $$
 C^m_j = \frac{X + \sqrt{X^2 + 4C_{ct}C_{co}}}{2}\,\frac{C_j}{C_{ct}}\ \ (j\in ct), \qquad C^m_j = \frac{2C_{ct}}{X + \sqrt{X^2+4C_{ct}C_{co}}}\,C_j\ \ (j\in co) \tag{17}
 $$
 
-*Code:* [`conc_membrane`](../lugo_bmed_updated.py#L1018-L1041) (lugo_bmed_updated.py L1018–1041), [`_donnan`](../lugo_bmed_updated.py#L927-L932) (lugo_bmed_updated.py L927–932), [`eq_donnan_ratio`](../lugo_bmed_updated.py#L1008-L1016) (lugo_bmed_updated.py L1008–1016)
+*Code:* [`conc_membrane`](../lugo_bmed_updated.py#L1026-L1049) (lugo_bmed_updated.py L1026–1049), [`_donnan`](../lugo_bmed_updated.py#L935-L940) (lugo_bmed_updated.py L935–940), [`eq_donnan_ratio`](../lugo_bmed_updated.py#L1016-L1024) (lugo_bmed_updated.py L1016–1024)
 
 *Source:* Lugo 2026, Eq 3 (= Ledingham 2024a, Eqs 18–19 with unit activity coefficients), applied to the counter- and co-ion totals; the split by bulk share is ours.
 
@@ -223,7 +223,7 @@ $$
 \ln\lambda = \ln\frac{X(1+r)}{a_{ct}}\ \ \text{(Donnan–Manning)}, \qquad \ln\lambda = \ln\frac{X + \sqrt{X^2+4C_{ct}C_{co}}}{2\,C_{ct}}\ \ \text{(ideal)} \tag{18}
 $$
 
-*Code:* [`donnan_log_partition`](../lugo_bmed_updated.py#L1043-L1063) (lugo_bmed_updated.py L1043–1063)
+*Code:* [`donnan_log_partition`](../lugo_bmed_updated.py#L1051-L1071) (lugo_bmed_updated.py L1051–1071)
 
 *Source:* ours, from Eqs 15–17. The Manning membrane activity coefficient is left out: for a near-ideally selective membrane its face-to-face difference cancels the activity-gradient term of the internal diffusion potential, which the concentration-based Eq 20 does not carry either.
 
@@ -233,7 +233,7 @@ $$
 t^{m,s}_j = \frac{z_j^2 D^m_j C^m_j}{\sum_k z_k^2 D^m_k C^m_k} \tag{19}
 $$
 
-*Code:* [`trans_num_face`](../lugo_bmed_updated.py#L1065-L1080) (lugo_bmed_updated.py L1065–1080)
+*Code:* [`trans_num_face`](../lugo_bmed_updated.py#L1073-L1088) (lugo_bmed_updated.py L1073–1088)
 
 *Source:* Lugo 2026, Eq 4.
 
@@ -245,7 +245,7 @@ $$
 J_{j,m} = \frac{D^m_j}{\ell_m}\Big[C^m_{j,an}\,g(z_j\psi_m) - C^m_{j,ca}\,g(-z_j\psi_m)\Big] \tag{20}
 $$
 
-*Code:* [`membrane_field`](../lugo_bmed_updated.py#L1083-L1091) (lugo_bmed_updated.py L1083–1091), [`flux_ion`](../lugo_bmed_updated.py#L1093-L1110) (lugo_bmed_updated.py L1093–1110), [`_goldman`](../lugo_bmed_updated.py#L159-L162) (lugo_bmed_updated.py L159–162)
+*Code:* [`membrane_field`](../lugo_bmed_updated.py#L1091-L1099) (lugo_bmed_updated.py L1091–1099), [`flux_ion`](../lugo_bmed_updated.py#L1101-L1118) (lugo_bmed_updated.py L1101–1118), [`_goldman`](../lugo_bmed_updated.py#L159-L162) (lugo_bmed_updated.py L159–162)
 
 *Source:* Goldman 1943, Eq 11 (its Nernst–Planck Eq 1 integrated at constant field); the $10^{-6}$ offset is ours.
 
@@ -255,7 +255,7 @@ $$
 F\sum_j z_j J_{j,m} = i \tag{21}
 $$
 
-*Code:* [`eq_membrane_current`](../lugo_bmed_updated.py#L1112-L1122) (lugo_bmed_updated.py L1112–1122)
+*Code:* [`eq_membrane_current`](../lugo_bmed_updated.py#L1120-L1130) (lugo_bmed_updated.py L1120–1130)
 
 *Source:* ours: replaces the uncoupled diffusion + $t\,i/(zF)$ flux of Lugo 2026, Eq 7.
 
@@ -265,7 +265,7 @@ $$
 t^{mem}_{ct,m} = \frac{F}{i}\sum_{j\in ct} z_j J_{j,m} \tag{22}
 $$
 
-*Code:* [`counter_ion_current_share`](../lugo_bmed_updated.py#L1124-L1136) (lugo_bmed_updated.py L1124–1136)
+*Code:* [`counter_ion_current_share`](../lugo_bmed_updated.py#L1132-L1144) (lugo_bmed_updated.py L1132–1144)
 
 *Source:* definition.
 
@@ -277,7 +277,7 @@ $$
 L_{p,m} = \frac{0.2\,\theta_{w,m} D_w f_T}{(1-\theta_{w,m})\,\ell_m}\,\frac{M_w}{\rho_w RT} \tag{23}
 $$
 
-*Code:* [`osmotic_permeability`](../lugo_bmed_updated.py#L1138-L1151) (lugo_bmed_updated.py L1138–1151)
+*Code:* [`osmotic_permeability`](../lugo_bmed_updated.py#L1146-L1159) (lugo_bmed_updated.py L1146–1159)
 
 *Source:* Lugo 2026, Eq 6; the $f_T$ factor is ours; $D_w$ from Mills 1973.
 
@@ -287,7 +287,7 @@ $$
 J_{w,m} = \sum_j n_{h,j}J_{j,m} + \frac{\rho_w}{M_w}L_{p,m}(\pi_{ca} - \pi_{an}) \tag{24}
 $$
 
-*Code:* [`flux_water`](../lugo_bmed_updated.py#L1156-L1172) (lugo_bmed_updated.py L1156–1172)
+*Code:* [`flux_water`](../lugo_bmed_updated.py#L1164-L1180) (lugo_bmed_updated.py L1164–1180)
 
 *Source:* Lugo 2026, Eq 8 without the hydraulic term; electro-osmosis as Culcasi 2020, Eq 16.
 
@@ -299,7 +299,7 @@ $$
 D^{lay}_{\mathrm{NaCl}} = \frac{2D^{lay}_{\mathrm{Na^+}}D^{lay}_{\mathrm{Cl^-}}}{D^{lay}_{\mathrm{Na^+}} + D^{lay}_{\mathrm{Cl^-}}}, \qquad t^*_{lay} = \sum_{k\in ct}t^{lay,s}_k \tag{25}
 $$
 
-*Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1175-L1191) (lugo_bmed_updated.py L1175–1191)
+*Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1183-L1199) (lugo_bmed_updated.py L1183–1199)
 
 *Source:* the two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$). The BPM papers use one common diffusivity instead: Strathmann 1997 (p 129), Wilhelm 2001 (p 20), Culcasi 2022 (Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions.
 
@@ -307,7 +307,7 @@ $$
 i_{lim,lay} = \frac{2F\,D^{lay}_{\mathrm{NaCl}}\,C^{lay}_{co,s}}{\ell_{lay}\,\mathrm{smax}(2t^*_{lay}-1,\,10^{-3};\,10^{-5})}, \qquad i_{lim} = \mathrm{smin}(i_{lim,AEL},\,i_{lim,CEL};\,10^{-3}\ \mathrm{A\,m^{-2}}) \tag{26}
 $$
 
-*Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1175-L1191) (lugo_bmed_updated.py L1175–1191), [`bpm_limiting_current`](../lugo_bmed_updated.py#L1193-L1199) (lugo_bmed_updated.py L1193–1199)
+*Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1183-L1199) (lugo_bmed_updated.py L1183–1199), [`bpm_limiting_current`](../lugo_bmed_updated.py#L1201-L1207) (lugo_bmed_updated.py L1201–1207)
 
 *Source:* derived from Strathmann 1997, Eqs 24, 27 and 30, with the transition-region salt set to zero (no closed form printed; same balance as Culcasi 2022, Eqs 1–16). Lugo 2026 cites Wilhelm 2001 (Eqs 18, 22) for the BPM limiting current. The smooth minimum is ours.
 
@@ -317,7 +317,7 @@ $$
 t_{salt} = \mathrm{smin}(1,\ i_{lim}/i;\ 10^{-5}) \tag{27}
 $$
 
-*Code:* [`bpm_salt_trans_num`](../lugo_bmed_updated.py#L1203-L1212) (lugo_bmed_updated.py L1203–1212)
+*Code:* [`bpm_salt_trans_num`](../lugo_bmed_updated.py#L1211-L1220) (lugo_bmed_updated.py L1211–1220)
 
 *Source:* ours; Lugo 2026 §2.2.2 uses the BPM limiting current for the H⁺/OH⁻ transport numbers but prints no equation.
 
@@ -327,7 +327,7 @@ $$
 f_{Na} = \frac{D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}}}{D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}} + D^{CEL}_{\mathrm{Cl^-}}C^{CEL}_{\mathrm{Cl^-}}} \tag{28}
 $$
 
-*Code:* [`bpm_na_share`](../lugo_bmed_updated.py#L1214-L1227) (lugo_bmed_updated.py L1214–1227)
+*Code:* [`bpm_na_share`](../lugo_bmed_updated.py#L1222-L1235) (lugo_bmed_updated.py L1222–1235)
 
 *Source:* `selectivity`: Ledingham 2024b, Eqs 35–36; `fixed`: ours.
 
@@ -337,7 +337,7 @@ $$
 J^{BPM}_{\mathrm{Na^+}} = f_{Na}\,t_{salt}\,\frac iF, \qquad J^{BPM}_{\mathrm{Cl^-}} = -(1-f_{Na})\,t_{salt}\,\frac iF, \qquad r_{ws} = (1-t_{salt})\frac iF \tag{29}
 $$
 
-*Code:* [`flux_bpm`](../lugo_bmed_updated.py#L1229-L1244) (lugo_bmed_updated.py L1229–1244), [`bpm_water_splitting`](../lugo_bmed_updated.py#L1246-L1248) (lugo_bmed_updated.py L1246–1248)
+*Code:* [`flux_bpm`](../lugo_bmed_updated.py#L1237-L1252) (lugo_bmed_updated.py L1237–1252), [`bpm_water_splitting`](../lugo_bmed_updated.py#L1254-L1256) (lugo_bmed_updated.py L1254–1256)
 
 *Source:* Ledingham 2024b, Eq 29 ($i/F$ split), reduced by the salt share (ours).
 
@@ -347,7 +347,7 @@ $$
 J^{BPM}_w = \sum_j n_{h,j}J^{BPM}_j + \frac{\rho_w}{M_w}\,\frac{1}{1/L_{p,AEL} + 1/L_{p,CEL}}\,(\pi_{acid} - \pi_{base}) \tag{30}
 $$
 
-*Code:* [`flux_water_bpm`](../lugo_bmed_updated.py#L1250-L1265) (lugo_bmed_updated.py L1250–1265)
+*Code:* [`flux_water_bpm`](../lugo_bmed_updated.py#L1258-L1273) (lugo_bmed_updated.py L1258–1273)
 
 *Source:* Lugo 2026, Eq 8 applied to the BPM, layers in series (ours); electro-osmosis as Culcasi 2020, Eq 16.
 
@@ -359,7 +359,7 @@ $$
 N_{j,salt} = J_{j,AEM} - J_{j,CEM}, \qquad N_{j,base} = J_{j,CEM} - J^{BPM}_j + \delta_{j,\mathrm{OH^-}}r_{ws}, \qquad N_{j,acid} = J^{BPM}_j - J_{j,AEM} + \delta_{j,\mathrm{H^+}}r_{ws} \tag{31}
 $$
 
-*Code:* [`flux_into_channel`](../lugo_bmed_updated.py#L1268-L1286) (lugo_bmed_updated.py L1268–1286)
+*Code:* [`flux_into_channel`](../lugo_bmed_updated.py#L1276-L1294) (lugo_bmed_updated.py L1276–1294)
 
 *Source:* channel balances implied by the Lugo 2026, Eq 7 sign convention; water-splitting H⁺/OH⁻ from Ledingham 2024b, Eq 29.
 
@@ -369,7 +369,7 @@ $$
 N_{w,salt} = J_{w,AEM} - J_{w,CEM}, \qquad N_{w,base} = J_{w,CEM} - J^{BPM}_w - \tfrac12r_{ws}, \qquad N_{w,acid} = J^{BPM}_w - J_{w,AEM} - \tfrac12r_{ws} \tag{32}
 $$
 
-*Code:* [`flux_water_into_channel`](../lugo_bmed_updated.py#L1288-L1304) (lugo_bmed_updated.py L1288–1304)
+*Code:* [`flux_water_into_channel`](../lugo_bmed_updated.py#L1296-L1312) (lugo_bmed_updated.py L1296–1312)
 
 *Source:* Lugo 2026, Eq 8 ($G_{split/recombination}$ term), split ½ $r_{ws}$ to each side (ours).
 
@@ -379,7 +379,7 @@ $$
 \dot n_{j,ch} = N_{j,ch}\,b\,N_{Tr} + \nu_j\zeta_{ch}, \qquad C_{\mathrm{H^+}} + C_{\mathrm{OH^-}} = \sqrt{(C_{\mathrm{H^+}} - C_{\mathrm{OH^-}})^2 + 4K_w} \tag{33}
 $$
 
-*Code:* [`_mt_rule`](../lugo_bmed_updated.py#L1343-L1355) (lugo_bmed_updated.py L1343–1355), [`nu`](../lugo_bmed_updated.py#L1341) (lugo_bmed_updated.py L1341), [`recombination_extent`](../lugo_bmed_updated.py#L1307-L1314) (lugo_bmed_updated.py L1307–1314), [`eq_recombination`](../lugo_bmed_updated.py#L1324-L1338) (lugo_bmed_updated.py L1324–1338)
+*Code:* [`_mt_rule`](../lugo_bmed_updated.py#L1351-L1363) (lugo_bmed_updated.py L1351–1363), [`nu`](../lugo_bmed_updated.py#L1349) (lugo_bmed_updated.py L1349), [`recombination_extent`](../lugo_bmed_updated.py#L1315-L1322) (lugo_bmed_updated.py L1315–1322), [`eq_recombination`](../lugo_bmed_updated.py#L1332-L1346) (lugo_bmed_updated.py L1332–1346)
 
 *Source:* IDAES 1D control-volume balance; water equilibrium $C_{H^+}C_{OH^-} = K_w$ rearranged (same root as Ledingham 2024b, Eq 18).
 
@@ -391,7 +391,7 @@ $$
 u = \frac{Q}{N_{Tr}\,b\,\delta\,\epsilon_{sp}}, \quad Re = \frac{u\,d_h}{\nu f_\nu}, \quad Sc = \frac{\nu f_\nu}{D_{s,ch}f_T}, \quad Sh = 0.43\,Re^{1/2}Sc^{1/3}, \quad \delta_{DBL} = \frac{d_h}{Sh} \tag{34}
 $$
 
-*Code:* [`velocity`](../lugo_bmed_updated.py#L1467-L1471) (lugo_bmed_updated.py L1467–1471), [`sherwood`](../lugo_bmed_updated.py#L1473-L1484) (lugo_bmed_updated.py L1473–1484), [`dbl_thickness`](../lugo_bmed_updated.py#L1486-L1488) (lugo_bmed_updated.py L1486–1488)
+*Code:* [`velocity`](../lugo_bmed_updated.py#L1475-L1479) (lugo_bmed_updated.py L1475–1479), [`sherwood`](../lugo_bmed_updated.py#L1481-L1492) (lugo_bmed_updated.py L1481–1492), [`dbl_thickness`](../lugo_bmed_updated.py#L1494-L1496) (lugo_bmed_updated.py L1494–1496)
 
 *Source:* Fidaleo 2005, Table 5 (spacer-filled channels, 50 < Re < 700) and its Re, Sc definitions; $\delta_{DBL} = d_h/Sh$ by definition.
 
@@ -401,7 +401,7 @@ $$
 \Delta C = \frac{(t^{mem}_{ct} - t^{sol}_{ct})\,i\,\delta_{DBL}}{F\,D_{s,ch}f_T} \tag{35}
 $$
 
-*Code:* [`dbl_conc_ratio`](../lugo_bmed_updated.py#L1490-L1513) (lugo_bmed_updated.py L1490–1513)
+*Code:* [`dbl_conc_ratio`](../lugo_bmed_updated.py#L1498-L1521) (lugo_bmed_updated.py L1498–1521)
 
 *Source:* interface flux balance of Culcasi 2020, Eqs 24–26 (solution transport number as its Eq 25); the 0.01 floor is ours.
 
@@ -411,7 +411,7 @@ $$
 R_{DBL} = \delta_{DBL}\int_0^1\frac{dy}{\kappa\,[1 + (C^{surf}/C - 1)\,y]} \tag{36}
 $$
 
-*Code:* [`resistance_dbl`](../lugo_bmed_updated.py#L1515-L1525) (lugo_bmed_updated.py L1515–1525), [`_layer_resistance`](../lugo_bmed_updated.py#L1373-L1377) (lugo_bmed_updated.py L1373–1377), [`_GL_NODES`](../lugo_bmed_updated.py#L140-L146) (lugo_bmed_updated.py L140–146)
+*Code:* [`resistance_dbl`](../lugo_bmed_updated.py#L1523-L1533) (lugo_bmed_updated.py L1523–1533), [`_layer_resistance`](../lugo_bmed_updated.py#L1381-L1385) (lugo_bmed_updated.py L1381–1385), [`_GL_NODES`](../lugo_bmed_updated.py#L140-L146) (lugo_bmed_updated.py L140–146)
 
 *Source:* Fidaleo 2005, Eq 18 (linear profile); Ledingham 2024a, Eqs 22–23; Gauss–Legendre quadrature is ours.
 
@@ -423,7 +423,7 @@ $$
 \kappa^m = \frac{F^2}{RT}\sum_j z_j^2D^m_jC^m_j, \qquad R_m = \frac{RT}{F}\,\frac{\psi_m}{i} \tag{37}
 $$
 
-*Code:* [`conductivity_membrane_face`](../lugo_bmed_updated.py#L1379-L1393) (lugo_bmed_updated.py L1379–1393), [`resistance_membrane`](../lugo_bmed_updated.py#L1395-L1407) (lugo_bmed_updated.py L1395–1407)
+*Code:* [`conductivity_membrane_face`](../lugo_bmed_updated.py#L1387-L1401) (lugo_bmed_updated.py L1387–1401), [`resistance_membrane`](../lugo_bmed_updated.py#L1403-L1415) (lugo_bmed_updated.py L1403–1415)
 
 *Source:* $\kappa^m$: Lugo 2026, Eq 5 (= Ledingham 2024a, Eq 15); $R_m$: definition from Eq 20.
 
@@ -433,7 +433,7 @@ $$
 R_{BPM} = \frac{RT}{F^2}\Big[\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}X_{AEL}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}X_{CEL}} + \frac{2l}{(D_{\mathrm{H^+}} + D_{\mathrm{OH^-}})\,f_T\sqrt{K_w}}\Big] \tag{38}
 $$
 
-*Code:* [`transition`](../lugo_bmed_updated.py#L1415-L1422) (lugo_bmed_updated.py L1415–1422), [`resistance_bpm`](../lugo_bmed_updated.py#L1424-L1440) (lugo_bmed_updated.py L1424–1440)
+*Code:* [`transition`](../lugo_bmed_updated.py#L1423-L1430) (lugo_bmed_updated.py L1423–1430), [`resistance_bpm`](../lugo_bmed_updated.py#L1432-L1448) (lugo_bmed_updated.py L1432–1448)
 
 *Source:* Ledingham 2024b, Eq 28, plus the transition-region resistance of Strathmann 1997, Eqs 3–5.
 
@@ -443,7 +443,7 @@ $$
 R_{sol,ch} = \frac{\beta\delta}{\kappa_{ch}}, \qquad R_{CEM@ERS} = \frac{\ell_{CEM}}{\frac{F^2}{RT}D^{CEM}_{\mathrm{Na^+}}\,\frac X2\big(1 + \sqrt{1 + 4C_{ERS}^2/X^2}\big)}, \qquad R_{ERS} = \frac{\beta\,\delta_{ERS}}{\kappa_{ERS}f_{ERS}} \tag{39}
 $$
 
-*Code:* [`resistance_solution`](../lugo_bmed_updated.py#L1442-L1449) (lugo_bmed_updated.py L1442–1449), [`resistance_cem_ers`](../lugo_bmed_updated.py#L1451-L1464) (lugo_bmed_updated.py L1451–1464), [`resistance_ers`](../lugo_bmed_updated.py#L1540-L1547) (lugo_bmed_updated.py L1540–1547)
+*Code:* [`resistance_solution`](../lugo_bmed_updated.py#L1450-L1457) (lugo_bmed_updated.py L1450–1457), [`resistance_cem_ers`](../lugo_bmed_updated.py#L1459-L1472) (lugo_bmed_updated.py L1459–1472), [`resistance_ers`](../lugo_bmed_updated.py#L1548-L1555) (lugo_bmed_updated.py L1548–1555)
 
 *Source:* Lugo 2026, Eq 9 ($\beta\delta/\kappa$ and $R_{CEM@ERS}$ terms); $R_{CEM@ERS}$ evaluated with Lugo 2026, Eqs 3 and 5 (ours).
 
@@ -453,7 +453,7 @@ $$
 R_{triplet} = R_{BPM} + \sum_{ch}R_{sol,ch} + \sum_{faces}R_{DBL}, \qquad R_{cell} = N_{Tr}R_{triplet} + 2(R_{CEM@ERS} + R_{ERS}) \tag{40}
 $$
 
-*Code:* [`resistance_triplet`](../lugo_bmed_updated.py#L1527-L1538) (lugo_bmed_updated.py L1527–1538), [`resistance_cell`](../lugo_bmed_updated.py#L1549-L1553) (lugo_bmed_updated.py L1549–1553)
+*Code:* [`resistance_triplet`](../lugo_bmed_updated.py#L1535-L1546) (lugo_bmed_updated.py L1535–1546), [`resistance_cell`](../lugo_bmed_updated.py#L1557-L1561) (lugo_bmed_updated.py L1557–1561)
 
 *Source:* Lugo 2026, Eq 9, without $R_{AEM}$ and $R_{CEM}$ (their voltage comes from Eq 41).
 
@@ -465,7 +465,7 @@ $$
 E_{Don,m} = s\,\frac{RT}F\big(\ln\lambda_{an} - \ln\lambda_{ca}\big), \qquad V_{int,m} = \frac{RT}F\,\psi_m \tag{41}
 $$
 
-*Code:* [`potential_donnan`](../lugo_bmed_updated.py#L1559-L1577) (lugo_bmed_updated.py L1559–1577), [`voltage_iem_internal`](../lugo_bmed_updated.py#L1579-L1583) (lugo_bmed_updated.py L1579–1583)
+*Code:* [`potential_donnan`](../lugo_bmed_updated.py#L1567-L1585) (lugo_bmed_updated.py L1567–1585), [`voltage_iem_internal`](../lugo_bmed_updated.py#L1587-L1591) (lugo_bmed_updated.py L1587–1591)
 
 *Source:* ours: the IEM voltage split into two Donnan potentials and the internal drop, replacing Lugo's $R_m i + (2\alpha-1)(RT/F)\ln(C_2/C_1)$.
 
@@ -475,7 +475,7 @@ $$
 E_{BPM} = \frac{RT}F\ln\frac{\gamma_{\mathrm{H^+}}C_{\mathrm{H^+},acid}\;\gamma_{\mathrm{OH^-}}C_{\mathrm{OH^-},base}}{K_w} \tag{42}
 $$
 
-*Code:* [`potential_bpm`](../lugo_bmed_updated.py#L1585-L1595) (lugo_bmed_updated.py L1585–1595)
+*Code:* [`potential_bpm`](../lugo_bmed_updated.py#L1593-L1603) (lugo_bmed_updated.py L1593–1603)
 
 *Source:* Li 2021, Eq 11 (= Peng 2024, Eq 6 with $\alpha_{BM} = 1$); activities are our option.
 
@@ -485,7 +485,7 @@ $$
 V_m = N_{Tr}\Big(\sum_{m}E_{Don,m} + E_{BPM}\Big), \quad V_{cell} = R_{cell}\,i + N_{Tr}\sum_mV_{int,m} + V_t, \quad V_{app} = V_{cell} + V_m + V_{el}, \quad V_{stack} = V_{cell} - V_t - 2R_{ERS}\,i + V_m \tag{43}
 $$
 
-*Code:* [`voltage_membrane_x`](../lugo_bmed_updated.py#L1597-L1607) (lugo_bmed_updated.py L1597–1607), [`voltage_cell_x`](../lugo_bmed_updated.py#L1609-L1623) (lugo_bmed_updated.py L1609–1623), [`voltage_applied_x`](../lugo_bmed_updated.py#L1625-L1631) (lugo_bmed_updated.py L1625–1631), [`voltage_stack_x`](../lugo_bmed_updated.py#L1633-L1649) (lugo_bmed_updated.py L1633–1649)
+*Code:* [`voltage_membrane_x`](../lugo_bmed_updated.py#L1605-L1615) (lugo_bmed_updated.py L1605–1615), [`voltage_cell_x`](../lugo_bmed_updated.py#L1617-L1631) (lugo_bmed_updated.py L1617–1631), [`voltage_applied_x`](../lugo_bmed_updated.py#L1633-L1639) (lugo_bmed_updated.py L1633–1639), [`voltage_stack_x`](../lugo_bmed_updated.py#L1641-L1657) (lugo_bmed_updated.py L1641–1657)
 
 *Source:* Lugo 2026, Eqs 10–11 (grouping kept for comparison); $V_{stack}$ is ours, matching the measurement between the end CEMs (Lugo 2025 §3.3).
 
@@ -495,7 +495,7 @@ $$
 \bar\Phi = \sum_k w_k\,\Phi(x_k), \qquad w_k = \frac{x_{k+1} - x_{k-1}}{2(x_{last} - x_{first})}\ \ \text{(one-sided at the ends)} \tag{44}
 $$
 
-*Code:* [`_trapezoid_weights`](../lugo_bmed.py#L243-L253) (lugo_bmed.py L243–253), [`_avg`](../lugo_bmed_updated.py#L1653-L1656) (lugo_bmed_updated.py L1653–1656), [`voltage_applied`](../lugo_bmed_updated.py#L1661-L1665) (lugo_bmed_updated.py L1661–1665)
+*Code:* [`_trapezoid_weights`](../lugo_bmed.py#L243-L253) (lugo_bmed.py L243–253), [`_avg`](../lugo_bmed_updated.py#L1661-L1664) (lugo_bmed_updated.py L1661–1664), [`voltage_applied`](../lugo_bmed_updated.py#L1669-L1673) (lugo_bmed_updated.py L1669–1673)
 
 *Source:* ours: trapezoid rule.
 
@@ -505,7 +505,7 @@ $$
 I = i\,L\,b, \qquad P = V_{app}\,I, \qquad CE_{acid} = \frac{F\,\Delta\dot n_{\mathrm{H^+},acid}}{N_{Tr}\,I}, \qquad CE_{base} = \frac{F\,\Delta\dot n_{\mathrm{OH^-},base}}{N_{Tr}\,I} \tag{45}
 $$
 
-*Code:* [`current`](../lugo_bmed_updated.py#L1697-L1699) (lugo_bmed_updated.py L1697–1699), [`power`](../lugo_bmed_updated.py#L1701-L1705) (lugo_bmed_updated.py L1701–1705), [`_ce`](../lugo_bmed_updated.py#L1707-L1717) (lugo_bmed_updated.py L1707–1717)
+*Code:* [`current`](../lugo_bmed_updated.py#L1705-L1707) (lugo_bmed_updated.py L1705–1707), [`power`](../lugo_bmed_updated.py#L1709-L1713) (lugo_bmed_updated.py L1709–1713), [`_ce`](../lugo_bmed_updated.py#L1715-L1725) (lugo_bmed_updated.py L1715–1725)
 
 *Source:* definitions; current efficiency as Lugo 2026, Eq 12 (flow form).
 
@@ -515,7 +515,7 @@ $$
 F\sum_j z_jN_{j,ch} = 0, \qquad \sum_j z_jC_{j,ch} = 0 \tag{46}
 $$
 
-*Code:* [`charge_flux_into_channel`](../lugo_bmed_updated.py#L1727-L1738) (lugo_bmed_updated.py L1727–1738), [`charge_concentration`](../lugo_bmed_updated.py#L1740-L1747) (lugo_bmed_updated.py L1740–1747)
+*Code:* [`charge_flux_into_channel`](../lugo_bmed_updated.py#L1735-L1746) (lugo_bmed_updated.py L1735–1746), [`charge_concentration`](../lugo_bmed_updated.py#L1748-L1755) (lugo_bmed_updated.py L1748–1755)
 
 *Source:* ours: charge diagnostics.
 
@@ -532,10 +532,10 @@ All `Var`s are fixed at build time (change with `.fix(value)`); `Param`s are mut
 | `membrane_thickness` (AEM/CEM/AEL/CEL) | 0.45 / 0.44 / 0.30 / 0.30 mm | Lugo 2026 Table 1 |
 | `ion_exchange_capacity` | 2.5 / 2.6 / 2.37 / 2.2 mol kg⁻¹ | Lugo 2026 Table 1 |
 | `water_content` ($w$) | 0.34 / 0.26 / 0.39 / 0.44 | Lugo 2026 Table 1 |
-| `relative_permittivity` ($\varepsilon_r$) | 47 / 57 / 60 / 60 | AEM, CEM fitted to the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1); BPM within Fan 2022's 51–74 |
+| `relative_permittivity` ($\varepsilon_r$) | 47 / 57 / 60 / 60 | used only with `membrane_diffusivity_model="lugo"`. AEM, CEM fitted to the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1); BPM within Fan 2022's 51–74 |
 | `polymer_density` ($\rho_p$) | 1200 kg m⁻³ | assumption |
 | `manning_parameter` ($\xi_M$) | 2 | Kitto & Kamcev 2022 §2.2.1, first approximation for commercial IEMs |
-| `condensed_mobility_factor` ($\alpha$) AEM / CEM | 0 / 0 | Manning's limit (condensed counter-ions immobile); matches the manufacturer resistances (Eq 14) |
+| `condensed_mobility_factor` ($\alpha$) AEM / CEM / AEL / CEL | 0 | Manning's limit (condensed counter-ions immobile); matches the manufacturer resistances (Eq 14) |
 | `h_leakage_factor` ($\xi_{\mathrm{H^+}}$) | 1 | 1 = no correction |
 | `current_density` ($i$) | 600 A m⁻² | Lugo 2026 |
 | `electrode_voltage` ($V_{el}$) | 6.3 V | fitted: measured $V_{app} - V_{stack} - 2R_{ERS}i$ ([validation doc](lugo_bmed_updated.md) §3.8) |
@@ -560,7 +560,7 @@ All `Var`s are fixed at build time (change with `.fix(value)`); `Param`s are mut
 |---|---|---|
 | `finite_elements`, `transformation_method`, `transformation_scheme` | 10, finite difference, BACKWARD | discretization along $x$ (1 element gives the lumped form) |
 | `has_nonideal_donnan` | True | Donnan–Manning with Pitzer activities (Eqs 8–11, 15–16); False: ideal Donnan (Eq 17) |
-| `membrane_diffusivity_model` | `kamcev` | AEM and CEM diffusivities of all ions: `kamcev` (Eq 14) or `lugo` (Eq 13) |
+| `membrane_diffusivity_model` | `kamcev` | diffusivities of all ions in all membrane phases (AEM, CEM, BPM layers): `kamcev` (Eq 14) or `lugo` (Eq 13) |
 | `has_activity_potentials` | None (= `has_nonideal_donnan`) | activities in Eqs 18 and 42; True needs `has_nonideal_donnan` |
 | `has_temperature_dependence` | True | $f_T$, $f_\nu$, $f_{ERS}$ of Eq 4; False sets them to 1 |
 | `has_kw_temperature_dependence` | False | $K_w(T)$ of Eq 5 |

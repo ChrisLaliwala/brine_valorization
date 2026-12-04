@@ -109,7 +109,7 @@ SRC = {
           "Lugo 2026 §3.1, which prints no equation.",
     "14": "Kamcev 2018, Eq 17 (co-ions), Eq 16 with Eqs 14–15 (counter-ions, $D_{cond} = \\alpha D/3$), "
           "Eq 13 (the function $A$) and p 5525 ($f_u$ for 1:1 electrolytes). Ours: evaluating $A$ and "
-          "$f_u$ at the mean $\\bar r$ of the two faces; one $f_u$ and $\\alpha$ for all counter-ions of "
+          "$f_u$ at the mean $\\bar r$ of the two faces (at the channel face for a BPM layer); applying them to the BPM layers; one $f_u$ and $\\alpha$ for all counter-ions of "
           "the mixed electrolyte (Kamcev treats NaCl alone); the default $\\alpha = 0$; the truncated "
           "lattice sum.",
     "15": "Kitto 2022, Eqs 16, 17, 19 and 20 (Donnan–Manning, 1:1 electrolyte, $\\xi_M \\ge 1$), "

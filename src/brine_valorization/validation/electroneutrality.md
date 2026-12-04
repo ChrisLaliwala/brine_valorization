@@ -148,7 +148,7 @@ The updated model removes the uncoupled terms rather than patching them. Equatio
 5. **Recombination** of H⁺ and OH⁻ (Eq 33, [`eq_recombination`](../unit_models/lugo_bmed_updated.py#L1324-L1338)) handles H⁺ and OH⁻ meeting in one channel without touching the charge balance.
 6. **Diagnostics** (Eq 46): [`charge_flux_into_channel`](../unit_models/lugo_bmed_updated.py#L1727-L1738) and [`charge_concentration`](../unit_models/lugo_bmed_updated.py#L1740-L1747).
 
-The updated model's BPM salt leak is 21.5 A m⁻² at the mid-batch state and 55.2 A m⁻² when the acid and base are salt-loaded. Both values are larger than NMSU's empirical $i_{lim}$, and both are carried consistently.
+The updated model's BPM salt leak is 24.2 A m⁻² at the mid-batch state and 70.5 A m⁻² when the acid and base are salt-loaded. Both values are larger than NMSU's empirical $i_{lim}$, and both are carried consistently.
 
 Tests (updated model, both states, every $x$):
 

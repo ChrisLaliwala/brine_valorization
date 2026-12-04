@@ -331,8 +331,8 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             "Manning-Meares, Kamcev et al. (2018) Eq 16 (counter-ions, with "
             "the condensed-counter-ion mobility factor alpha) and Eq 17 "
             "(co-ions); the relative permittivity is then unused. The "
-            "calibrated BPM transition thickness and electrode voltage "
-            "default to the values fitted with the chosen model.",
+            "calibrated BPM transition thickness (4.5 nm) and electrode "
+            "voltage fit both (lugo_bmed_updated.md Section 3.10).",
         ),
     )
 

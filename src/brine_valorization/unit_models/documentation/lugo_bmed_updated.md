@@ -72,14 +72,14 @@ Code: `donnan_log_coion_ratio[t,x,m,ch]` ($\ln r$), `eq_donnan_manning`, `conc_m
 
 ### 2.1a Membrane diffusivities
 
-Mackie–Meares tortuosity as in the replica (Eqs 5.6–5.7), $\tau = [\phi_w/(2-\phi_w)]^2$. `membrane_diffusivity_model` applies one electrostatic theory to every ion in the AEM and CEM:
+Mackie–Meares tortuosity as in the replica (Eqs 5.6–5.7), $\tau = [\phi_w/(2-\phi_w)]^2$. `membrane_diffusivity_model` applies one electrostatic theory to every ion in every membrane phase, the AEM, the CEM and both BPM layers:
 
 - `kamcev` (default): Manning–Meares, Kamcev et al. (2018) Eqs 16–17. Co-ions: $D^m_j = D_j f_T\,\tau E$, with $E = 1 - A(1;\,X/\xi_M)/3$ and
   $$A = \sum_{(m_1,m_2)\neq(0,0)}\left[\pi(m_1^2+m_2^2) + 1 + 2\xi_M r\right]^{-2}.$$
-  Counter-ions: the uncondensed fraction $f_u = (1/\xi_M + r)/(1 + r)$ moves like a co-ion and the condensed fraction with $\alpha D_j/3$, so $D^m_j = D_j f_T[f_u \tau E + (1-f_u)\alpha/3]$. $A$ and $f_u$ are evaluated at the mean $r$ of the two faces (15 lattice shells summed exactly plus a tail term, `_manning_A`). $\alpha$ = 0 by default (Section 3.10).
+  Counter-ions: the uncondensed fraction $f_u = (1/\xi_M + r)/(1 + r)$ moves like a co-ion and the condensed fraction with $\alpha D_j/3$, so $D^m_j = D_j f_T[f_u \tau E + (1-f_u)\alpha/3]$. $A$ and $f_u$ are evaluated at the mean $r$ of the two faces of the AEM or CEM, and at the channel face of a BPM layer (15 lattice shells summed exactly plus a tail term, `_manning_A`). $\alpha$ = 0 by default (Section 3.10).
 - `lugo`: $D^m_j = D_j f_T\,\tau\,\exp(-O z_j^2)$ (Fan et al. 2022, Eq 3a) for all ions, as in the replica.
 
-The BPM layers use $\exp(-O z_j^2)$ in both cases. An earlier default used Manning–Meares for the co-ions and $\exp(-O z_j^2)$ for the counter-ions of the same membrane (Sections 3.7–3.9). That mixes two theories inside one membrane and was removed (Section 3.10).
+$\varepsilon_r$ (and so $O$) enters only the `lugo` option. An earlier default used Manning–Meares for the co-ions and $\exp(-O z_j^2)$ for the counter-ions of the same membrane (Sections 3.7–3.9). That mixes two theories inside one membrane and was removed (Section 3.10).
 
 $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`) still multiplies $D^m_{\mathrm{H^+}}$ in the AEM; its default is 1.
 
