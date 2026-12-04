@@ -137,16 +137,16 @@ Charge leaves the stack with the streams, so it builds up in the NMSU tanks: +73
 
 The updated model removes the uncoupled terms rather than patching them. Equation numbers refer to [`lugo_bmed_updated_reference.md`](../unit_models/documentation/lugo_bmed_updated_reference.md).
 
-1. **One Nernst–Planck flux per ion and membrane** (Eq 20, [`flux_ion`](../unit_models/lugo_bmed_updated.py#L1067-L1084)). Migration and diffusion are one Goldman constant-field flux, $J_j = (D_j/\ell)[C_{j,an}\,g(z_j\psi) - C_{j,ca}\,g(-z_j\psi)]$. The membrane potential drop $\psi$ is an unknown, one per membrane and position.
-2. **The field is fixed by the current** (Eq 21, [`eq_membrane_current`](../unit_models/lugo_bmed_updated.py#L1086-L1096)): $F\sum_j z_jJ_{j,m} = i$. This is the diffusion potential the NMSU model lacks. Unequal diffusivities change how the current is shared among ions (a fast co-ion leaks more), never how much current is carried. There are no fixed transport numbers. The counter-ion share (Eq 22) is a result.
-3. **The BPM current is split, not added** (Eqs 27 and 29, [`flux_bpm`](../unit_models/lugo_bmed_updated.py#L1203-L1218), [`bpm_water_splitting`](../unit_models/lugo_bmed_updated.py#L1220-L1222)):
+1. **One Nernst–Planck flux per ion and membrane** (Eq 20, [`flux_ion`](../unit_models/lugo_bmed_updated.py#L1093-L1110)). Migration and diffusion are one Goldman constant-field flux, $J_j = (D_j/\ell)[C_{j,an}\,g(z_j\psi) - C_{j,ca}\,g(-z_j\psi)]$. The membrane potential drop $\psi$ is an unknown, one per membrane and position.
+2. **The field is fixed by the current** (Eq 21, [`eq_membrane_current`](../unit_models/lugo_bmed_updated.py#L1112-L1122)): $F\sum_j z_jJ_{j,m} = i$. This is the diffusion potential the NMSU model lacks. Unequal diffusivities change how the current is shared among ions (a fast co-ion leaks more), never how much current is carried. There are no fixed transport numbers. The counter-ion share (Eq 22) is a result.
+3. **The BPM current is split, not added** (Eqs 27 and 29, [`flux_bpm`](../unit_models/lugo_bmed_updated.py#L1229-L1244), [`bpm_water_splitting`](../unit_models/lugo_bmed_updated.py#L1246-L1248)):
    - a salt share $t_{salt} = \mathrm{smin}(1, i_{lim}/i)$ goes to Na⁺ and Cl⁻ ($f_{Na}$ and $1 - f_{Na}$);
    - water splitting takes $r_{ws} = (1 - t_{salt})\,i/F$.
 
    The two always sum to $i$. They are expressions, not variables fixed by an initialization routine, so nothing can switch one off.
-4. **Channel fluxes are differences of membrane fluxes** (Eq 31, [`flux_into_channel`](../unit_models/lugo_bmed_updated.py#L1242-L1260)). With items 2 and 3, $q_k = i - i = 0$ in every channel and at every $x$, identically, whatever the parameters.
-5. **Recombination** of H⁺ and OH⁻ (Eq 33, [`eq_recombination`](../unit_models/lugo_bmed_updated.py#L1298-L1312)) handles H⁺ and OH⁻ meeting in one channel without touching the charge balance.
-6. **Diagnostics** (Eq 46): [`charge_flux_into_channel`](../unit_models/lugo_bmed_updated.py#L1701-L1712) and [`charge_concentration`](../unit_models/lugo_bmed_updated.py#L1714-L1721).
+4. **Channel fluxes are differences of membrane fluxes** (Eq 31, [`flux_into_channel`](../unit_models/lugo_bmed_updated.py#L1268-L1286)). With items 2 and 3, $q_k = i - i = 0$ in every channel and at every $x$, identically, whatever the parameters.
+5. **Recombination** of H⁺ and OH⁻ (Eq 33, [`eq_recombination`](../unit_models/lugo_bmed_updated.py#L1324-L1338)) handles H⁺ and OH⁻ meeting in one channel without touching the charge balance.
+6. **Diagnostics** (Eq 46): [`charge_flux_into_channel`](../unit_models/lugo_bmed_updated.py#L1727-L1738) and [`charge_concentration`](../unit_models/lugo_bmed_updated.py#L1740-L1747).
 
 The updated model's BPM salt leak is 21.5 A m⁻² at the mid-batch state and 55.2 A m⁻² when the acid and base are salt-loaded. Both values are larger than NMSU's empirical $i_{lim}$, and both are carried consistently.
 

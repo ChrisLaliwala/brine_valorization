@@ -72,13 +72,14 @@ Code: `donnan_log_coion_ratio[t,x,m,ch]` ($\ln r$), `eq_donnan_manning`, `conc_m
 
 ### 2.1a Membrane diffusivities
 
-Mackie–Meares as in the replica (Eqs 5.6–5.7), $D^m_j = D_j f_T\,[\phi_w/(2-\phi_w)]^2\,e_j$, with the electrostatic factor $e_j$:
+Mackie–Meares tortuosity as in the replica (Eqs 5.6–5.7), $\tau = [\phi_w/(2-\phi_w)]^2$. `iem_diffusivity_model` applies one electrostatic theory to every ion in the AEM and CEM:
 
-- counter-ions: $e_j = \exp(-O z_j^2)$ (Fan et al. 2022, Eq 3a), as in the replica;
-- co-ions in the AEM/CEM (default, `has_manning_coion_diffusivity=True`): Manning–Meares (Kamcev et al. 2018, Eqs 13 and 17), $e_j = 1 - A(1;\,X/\xi_M)/3$ with
-  $$A = \sum_{(m_1,m_2)\neq(0,0)}\left[\pi(m_1^2+m_2^2) + 1 + 2\xi_M r\right]^{-2},$$
-  evaluated at the mean $r$ of the two faces (15 lattice shells summed exactly plus a tail term, `_manning_A`). $e_j \approx 0.87$ against $\exp(-O) = 0.44$ for the AEM;
-- co-ions in the BPM layers, and all co-ions with `has_manning_coion_diffusivity=False`: $\exp(-O z_j^2)$.
+- `kamcev` (default): Manning–Meares, Kamcev et al. (2018) Eqs 16–17. Co-ions: $D^m_j = D_j f_T\,\tau E$, with $E = 1 - A(1;\,X/\xi_M)/3$ and
+  $$A = \sum_{(m_1,m_2)\neq(0,0)}\left[\pi(m_1^2+m_2^2) + 1 + 2\xi_M r\right]^{-2}.$$
+  Counter-ions: the uncondensed fraction $f_u = (1/\xi_M + r)/(1 + r)$ moves like a co-ion and the condensed fraction with $\alpha D_j/3$, so $D^m_j = D_j f_T[f_u \tau E + (1-f_u)\alpha/3]$. $A$ and $f_u$ are evaluated at the mean $r$ of the two faces (15 lattice shells summed exactly plus a tail term, `_manning_A`). $\alpha$ = 0 by default (Section 3.10).
+- `lugo`: $D^m_j = D_j f_T\,\tau\,\exp(-O z_j^2)$ (Fan et al. 2022, Eq 3a) for all ions, as in the replica.
+
+The BPM layers use $\exp(-O z_j^2)$ in both cases. An earlier default used Manning–Meares for the co-ions and $\exp(-O z_j^2)$ for the counter-ions of the same membrane (Sections 3.7–3.9). That mixes two theories inside one membrane and was removed (Section 3.10).
 
 $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`) still multiplies $D^m_{\mathrm{H^+}}$ in the AEM; its default is 1.
 
@@ -383,7 +384,7 @@ The concentration dependence is not settled, though. The non-ideal Donnan factor
 Steps 1 and 2 are implemented as config flags on `LugoBMEDUpdated`, all off by default:
 - `has_kw_temperature_dependence`: $pK_w(T)$ of Harned & Robinson (1940), 13.995 at 25 °C.
 - `has_nonideal_donnan`: Donnan–Manning sorption (Kitto & Kamcev 2022, Eqs 16–21, 1:1 ions, $\xi_M \ge 1$) with Pitzer single-ion activities in the solution (`pitzer.py`, PHREEQC `pitzer.dat` parameters, within 0.4 % of Reaktoro).
-- `has_manning_coion_diffusivity`: Manning–Meares co-ion diffusivity (Kamcev et al. 2018, Eq 17) in place of $\exp(-O z^2)$ for co-ions.
+- `has_manning_coion_diffusivity` (since replaced by `iem_diffusivity_model`, Section 3.10): Manning–Meares co-ion diffusivity (Kamcev et al. 2018, Eq 17) in place of $\exp(-O z^2)$ for co-ions, with $\exp(-O z^2)$ kept for the counter-ions.
 
 $\xi_M = 2$ is not fitted. It is the "rough first approximation for commercial IEMs" of Kitto & Kamcev (2022). Tests are in `tests/test_lugo_bmed_options.py`.
 
@@ -443,7 +444,7 @@ Acid H⁺ (mol m⁻³) at 45 / 90 / 135 / 180 min:
 2. Adopt Donnan–Manning and co-ion mobility together, never separately, if a mechanistic leakage is preferred to the fitted $\xi_{\mathrm{H^+}}$. It costs about 12 % in model size, a more elaborate initialization and a smaller warm-start basin. It costs nothing in batch iterations and 10 % in wall time.
 3. The remaining acid error could be reduced by fitting $\xi_M$ (one parameter, physically bounded at about 1–3), or by step 4 (deswelling). Either should be judged the same way.
 
-**Adopted.** `has_nonideal_donnan` and `has_manning_coion_diffusivity` now default to True, and $\xi_{\mathrm{H^+}}$ = 1 (its default). The ideal-Donnan model with $\xi_{\mathrm{H^+}}$ = 8 of Section 3.4 is recovered by setting both flags to False. The calibrated batch (`lugo_batch.py --model updated --leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`) is plotted against the experiment in `analysis/lugo_bmed_validation/results/adopted_fig2_concentrations.png` and `adopted_fig3_voltages_resistances.png`, with the previous calibration shown for comparison.
+**Adopted (superseded by Section 3.10).** `has_nonideal_donnan` and `has_manning_coion_diffusivity` now default to True, and $\xi_{\mathrm{H^+}}$ = 1 (its default). The ideal-Donnan model with $\xi_{\mathrm{H^+}}$ = 8 of Section 3.4 is recovered by setting both flags to False. The calibrated batch (`lugo_batch.py --model updated --leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`) is plotted against the experiment in `analysis/lugo_bmed_validation/results/adopted_fig2_concentrations.png` and `adopted_fig3_voltages_resistances.png`, with the previous calibration shown for comparison.
 
 Deviation from the experiment (Lugo SI Table A1):
 
@@ -535,7 +536,7 @@ At $\xi_{\mathrm{H^+}}$ = 2 the volumes and the acid (concentration and moles) m
 
 **Status.** No physical input tried closes the leakage gap. $\xi_{\mathrm{H^+}}$ has no physical basis as a multiplier on $D_{\mathrm{H^+}}$: the bulk value already includes Grotthuss transport, which is usually suppressed in a membrane, not enhanced. It remains a lumped correction for missing leakage. Decision pending.
 
-**Decision: model frozen at the adopted defaults.** The model is physically grounded: Donnan–Manning partitioning, Manning–Meares co-ion diffusivity, Pitzer activities, activity-based potentials, and parameters from manufacturer data or the literature. It reproduces the base within 5 % and the acid within 13 %. Closing the rest of the acid gap would need at least one parameter with no physical basis ($\xi_{\mathrm{H^+}}$), plus re-tuned hydration numbers, and it would trade base accuracy for acid accuracy. We did not judge that worthwhile, so no leakage factor is adopted.
+**Decision: model frozen at the adopted defaults** (the IEM diffusivities were later revised, Section 3.10). The model is physically grounded: Donnan–Manning partitioning, Manning–Meares co-ion diffusivity, Pitzer activities, activity-based potentials, and parameters from manufacturer data or the literature. It reproduces the base within 5 % and the acid within 13 %. Closing the rest of the acid gap would need at least one parameter with no physical basis ($\xi_{\mathrm{H^+}}$), plus re-tuned hydration numbers, and it would trade base accuracy for acid accuracy. We did not judge that worthwhile, so no leakage factor is adopted.
 
 Part of the remaining gap may come from differences between the experiment and the model's assumptions rather than from the membrane physics:
 - **Sampling.** 40 mL samples of acid and base were taken every 45 min (Lugo 2025); whether they were returned is not reported. The model assumes closed tanks.
@@ -544,3 +545,50 @@ Part of the remaining gap may come from differences between the experiment and t
 - **Operating details not reported,** for example the tank temperature and the hold-up volumes.
 
 The low measured acid current efficiency (0.33, against 0.53 for the base) is consistent with an acid-specific loss of this kind.
+
+### 3.10 One diffusivity theory per membrane: Lugo or Kamcev for all ions
+
+**Why the earlier default was dropped.** The default of Sections 3.7–3.9 used Manning–Meares (Kamcev et al. 2018, Eq 17) for the co-ions and Lugo's $\exp(-O z^2)$ for the counter-ions of the same membrane. These are two different electrostatic theories. In Manning–Meares, uncondensed counter-ions and co-ions get the same factor $1 - A/3$. The mix instead gave the AEM counter-ions 0.43 and its co-ions 0.90 at mid-batch, which neither theory predicts. Its counter-ion side also carried $\varepsilon_r$, which was calibrated with $\exp(-O z^2)$ (Section 3.4). The mix was chosen from variants run on the same batch, and there is no basis for expecting it to extrapolate to other conditions.
+
+**What replaces it.** `iem_diffusivity_model` applies one theory to every ion in the AEM and CEM:
+- `lugo`: $\exp(-O z^2)$ for all ions (Lugo Eqs 1–2).
+- `kamcev`: Kamcev et al. (2018) Eq 17 for co-ions and Eq 16 for counter-ions (Section 2.1a; reference document Eq 14).
+
+The BPM layers keep $\exp(-O z^2)$ in both. They belong to Lugo's BPM model (Fan et al. 2022), whose $\varepsilon_r$ and transition thickness were calibrated with it.
+
+**The one new parameter, $\alpha$, calibrated without batch data.** Eq 16 has one adjustable parameter: $\alpha$, the mobility of condensed counter-ions relative to the solution ($D_{cond} = \alpha D/3$, Kamcev Eq 15). Kamcev fitted it to the conductivity of his membranes and found 0.68 (CR61), 0.38 (AR103) and 0.66 (AR204) (Table 2). We calibrate it the same way $\varepsilon_r$ was calibrated in Section 3.4: the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1: AEM AR103TP 5.1 Ω cm², CEM CR63TP 7.5 Ω cm²). The model's own equations are evaluated for that test, at 25 °C with 0.1 M NaCl on both faces: Donnan–Manning with $\gamma_\pm$ = 0.778, Eqs 16–17, and Nernst–Einstein conductivity.
+
+| | AEM (Ω cm²) | CEM (Ω cm²) |
+|---|---|---|
+| Manufacturer, 0.1 N NaCl | 5.1 | 7.5 |
+| Lugo, $\varepsilon_r$ = 47 / 57 (fitted to these) | 5.1 | 7.5 |
+| Kamcev, $\alpha$ = 0 | 5.0 | 9.0 |
+| Kamcev, $\alpha$ = 0.38 | 1.4 | 1.6 |
+| Kamcev, $\alpha$ = 0.68 | 0.9 | 0.9 |
+| Kamcev, $\alpha$ = 0, $\xi_M$ = 2.2 / 1.8 (Kamcev Table 2, AR103 / CR61) | 5.5 | 8.1 |
+
+The condensed term has no tortuosity factor, so even a small $\alpha$ dominates. Any $\alpha > 0$ makes the AEM more conductive than the manufacturer value. The CEM fits at $\alpha$ = 0.016. **$\alpha$ = 0 is adopted.** It is Manning's original limit, in which condensed counter-ions do not move. It reproduces both resistances to within 20 % with no fitted parameter, and $\varepsilon_r$ of the AEM and CEM then plays no role.
+
+**Caveat.** Kamcev's own diffusion data for the older CR61/AR103/AR204 membranes contradict $\alpha$ = 0. With $\alpha$ = 0, counter-ions diffuse more slowly than co-ions ($D^m_{ct}/D^m_{co} = f_u D_{ct}/D_{co}$; at mid-batch 0.029 against 0.049 relative to solution in the AEM). Kamcev measured the opposite, which is why he added $\alpha$. Either the TP membranes (or the manufacturer's resistance test) differ from Kamcev's samples, or the model's structural inputs are off, for example $\theta_w$ (0.38 / 0.30 here from IEC, water content and an assumed 1200 kg m⁻³ polymer density, against Kamcev's 0.40 / 0.50 for AR103 / CR61). The data available here cannot tell these apart. The Kamcev Table 2 values are therefore also run below, as the literature alternative.
+
+**Batch results.** Calibrated Lugo batch (`--leak 1 --heat-fraction 0.25 --holdup 0.3 --v-max 30`), with the BPM transition thickness and $V_{el}$ of Section 3.4 unchanged. MARD and MAD are taken against the experiment (SI Table A1, Fig 3a), 45–180 min; the stress test is that of Section 3.7 (40 cold starts).
+
+| IEM diffusivities | Fitted parameters | Acid MARD | Base MARD | $V_{app}$ MAD (V) | $V_{stack}$ vs $V_{cell}$ MAD (V) | H⁺ / OH⁻ at 180 min (mol m⁻³) | CE acid / base | Stress OK |
+|---|---|---|---|---|---|---|---|---|
+| experiment | | | | | | 1772 / 1949 | 0.33 / 0.53 | |
+| earlier default (mixed) | none new | 13 % | 5 % | 0.10 | 0.32 | 1847 / 1865 | 0.47 / 0.50 | 40/40 |
+| `lugo`, all ions | none new | 25 % | 5 % | 0.26 | 0.39 | 2104 / 2090 | 0.58 / 0.59 | 37/40 |
+| **`kamcev`, $\alpha$ = 0 (default)** | **none** | **17 %** | **3 %** | **0.11** | **0.31** | 1915 / 1942 | 0.50 / 0.53 | 37/40 |
+| `kamcev`, $\alpha$ = 0.38 / 0.68 (Kamcev Table 2) | none (literature) | 26 % | 5 % | 1.33 | 1.34 | 2077 / 2028 | 0.60 / 0.61 | not run |
+
+The plots are `analysis/lugo_bmed_validation/results/diffusivity_fig2_concentrations.png`, for the three single-theory runs, and `diffusivity_fig3_voltages_resistances.png`, for the default.
+
+- **Kamcev with $\alpha$ = 0** is the most accurate single-theory model. It needs no fitted parameter beyond the BPM and electrode calibration of Section 3.4. The base is within 3 %; the acid is 8 % high at 180 min and 17 % on average, mostly from the early-time gap of Section 3.7. The voltages match as well as before: the IEM resistances barely change at batch conditions (1.69 → 1.01 × 10⁻³ Ω m² per triplet including the BPM, against 1.74 → 1.02 × 10⁻³), so Section 3.4 needs no recalibration.
+- **Lugo for all ions** leaks too little H⁺ through the AEM. The Lugo factor $e^{-O}$ = 0.43 suppresses the co-ion H⁺ as much as the counter-ions, so the acid comes out 25 % high. Lugo compensates with a fitted $\xi_{\mathrm{H^+}}$.
+- **Kamcev with the Table 2 $\alpha$** makes the IEMs 3.5–8 times more conductive (in the 0.1 N test). $V_{stack}$ falls to 7.5 → 7.2 V against a measured 8.8 → 8.7 V, and the acid gets worse (26 %). The faster counter-ions take a larger share of the AEM current, so less H⁺ leaks. Matching the voltage would need the BPM and electrode calibration redone, and the acid would still be off.
+- **Robustness.** Both single-theory models fail the same 3 of 40 cold starts, all in `initialize()`: dilute acid (1.7–59 mM HCl) at 650–960 A m⁻², two of them with 0.24–0.28 M NaCl in the acid. The mixed model passed all 40. The jump test gives 21/40 for Kamcev $\alpha$ = 0, the same as the mixed model. In the batch every step solves; the only re-initializations are at 1–2 min, as in every earlier variant. With $\alpha > 0$, neither `initialize()` from the deionized start nor the t = 0 supply-limit search converges directly. That run was made with `run_kamcev_alpha.py`, which does both at $\alpha$ = 0 and then steps $\alpha$ up; the solved states are those of the target $\alpha$.
+
+**Adopted.** `iem_diffusivity_model="kamcev"` with $\alpha$ = 0 (`condensed_mobility_factor`), $\xi_M$ = 2 and $\xi_{\mathrm{H^+}}$ = 1. The earlier mixed option no longer exists. `iem_diffusivity_model="lugo"` (optionally with a fitted $\xi_{\mathrm{H^+}}$) remains available for comparison with Lugo.
+
+**Extrapolation.** Each option now rests on a single theory. Kamcev's was derived and tested for 1:1 salts (NaCl, 0.01–1 M). Applying one $f_u$ and $\alpha$ to all counter-ions of the HCl + NaCl and NaOH + NaCl mixtures is our extension. With $\alpha$ = 0 it introduces no assumption about the relative mobility of condensed H⁺, Na⁺, Cl⁻ and OH⁻.
+

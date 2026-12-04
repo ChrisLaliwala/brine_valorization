@@ -40,7 +40,8 @@ REFS = {
     "11": [(P, "_tfun"), (P, "BINARY"), (P, "THETA"), (P, "PSI")],
     "12": [(U, "obstruction_factor")],
     "13": [(U, "diffusivity_membrane")],
-    "14": [(U, "diffusivity_membrane"), (U, "_manning_A"), (U, "_R2")],
+    "14": [(U, "diffusivity_membrane"), (U, "condensed_mobility_factor"), (U, "_manning_A"),
+           (U, "_R2")],
     "15": [(U, "donnan_log_coion_ratio"), (U, "donnan_manning_homotopy"),
            (U, "eq_donnan_manning"), (U, "_activity_sums")],
     "16": [(U, "conc_membrane")],
@@ -106,8 +107,11 @@ SRC = {
     "12": "Lugo 2026, Eq 2 (= Fan 2022, Eq 3b); $\\theta = 5.48$ from the same sources.",
     "13": "Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). $\\xi_{\\mathrm{H^+}}$ follows "
           "Lugo 2026 §3.1, which prints no equation.",
-    "14": "Kamcev 2018, Eq 17 (co-ion diffusivity) and Eq 13 (the function $A$). Evaluating $A$ at the "
-          "mean $\\bar r$ of the two faces and the truncated lattice sum are ours.",
+    "14": "Kamcev 2018, Eq 17 (co-ions), Eq 16 with Eqs 14–15 (counter-ions, $D_{cond} = \\alpha D/3$), "
+          "Eq 13 (the function $A$) and p 5525 ($f_u$ for 1:1 electrolytes). Ours: evaluating $A$ and "
+          "$f_u$ at the mean $\\bar r$ of the two faces; one $f_u$ and $\\alpha$ for all counter-ions of "
+          "the mixed electrolyte (Kamcev treats NaCl alone); the default $\\alpha = 0$; the truncated "
+          "lattice sum.",
     "15": "Kitto 2022, Eqs 16, 17, 19 and 20 (Donnan–Manning, 1:1 electrolyte, $\\xi_M \\ge 1$), "
           "written in $\\ln r$. The continuation parameter (0 gives ideal Donnan) is ours.",
     "16": "membrane electroneutrality $C^m_{ct} = X + C^m_{co}$ (Kitto 2022, stated with Eq 16); the "

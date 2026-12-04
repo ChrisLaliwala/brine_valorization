@@ -11,8 +11,9 @@
 #      diffusion potential.
 #   2. Donnan-Manning equilibrium (Kitto & Kamcev 2022) with Pitzer solution
 #      activities (pitzer.py); ideal multi-ion Donnan as an option.
-#   3. Manning-Meares co-ion diffusivities in the AEM/CEM (Kamcev et al.
-#      2018), so the H+ leakage through the AEM is predicted (xi_H+ = 1).
+#   3. Manning-Meares diffusivities of all ions in the AEM/CEM (Kamcev et
+#      al. 2018 Eqs 16-17), so the H+ leakage through the AEM is predicted
+#      (xi_H+ = 1); Lugo's exp(-O z^2) for all ions as an option.
 #   4. The IEM voltage is the sum of the two Donnan potentials and the
 #      internal drop, replacing R_m i + (2 alpha - 1) RT/F ln(C2/C1).
 #   5. BPM salt leakage and water fluxes are single-valued.

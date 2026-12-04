@@ -76,6 +76,13 @@ VARIANTS = {
                 {}, 1.0),
     # step 3: solution activities in the Donnan and BPM potentials
     "act": ({"has_activity_potentials": True}, {}, 1.0),
+    # one diffusivity theory for all AEM/CEM ions (Section 3.10): Lugo
+    # exp(-O z^2), or Kamcev Eqs 16-17 with alpha = 0 or Kamcev Table 2 alpha
+    "lugo_all": ({"iem_diffusivity_model": "lugo"}, {}, 1.0),
+    "kamcev_a0": ({"iem_diffusivity_model": "kamcev"}, {}, 1.0),
+    "kamcev_tab2": ({"iem_diffusivity_model": "kamcev"},
+                    {"condensed_mobility_factor[AEM]": 0.38,
+                     "condensed_mobility_factor[CEM]": 0.68}, 1.0),
 }
 
 _ITER = re.compile(r"Number of Iterations\.+:\s*(\d+)")
