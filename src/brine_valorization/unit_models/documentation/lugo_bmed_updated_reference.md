@@ -151,9 +151,9 @@ $$
 
 *Source:* Lugo 2026, Eq 2 (= Fan 2022, Eq 3b); $\theta = 5.48$ from the same sources.
 
-Membrane-phase diffusivities. `iem_diffusivity_model` selects one theory for every ion in the AEM and CEM, counter-ions and co-ions alike. The BPM layers always use Eq 13. $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`, default 1) multiplies $D^m_{\mathrm{H^+}}$ in the AEM in both forms.
+Membrane-phase diffusivities. `membrane_diffusivity_model` selects one theory for every ion in the AEM and CEM, counter-ions and co-ions alike. The BPM layers always use Eq 13. $\xi_{\mathrm{H^+}}$ (`h_leakage_factor`, default 1) multiplies $D^m_{\mathrm{H^+}}$ in the AEM in both forms.
 
-`iem_diffusivity_model="lugo"` (and the BPM layers): Mackie–Meares tortuosity and the electrostatic factor of Fan 2022,
+`membrane_diffusivity_model="lugo"` (and the BPM layers): Mackie–Meares tortuosity and the electrostatic factor of Fan 2022,
 
 $$
 D^m_{j} = D_j\, f_T\,\tau_m\, e^{-O_m z_j^2}, \qquad \tau_m = \Big(\frac{\theta_{w,m}}{2-\theta_{w,m}}\Big)^2 \tag{13}
@@ -163,7 +163,7 @@ $$
 
 *Source:* Lugo 2026, Eq 1 (= Fan 2022, Eq 4a; Ledingham 2024a, Eq 13). $\xi_{\mathrm{H^+}}$ follows Lugo 2026 §3.1, which prints no equation.
 
-`iem_diffusivity_model="kamcev"` (default): Manning–Meares. Co-ions (first line) feel the polymer's electrostatic field and the tortuosity. Of the counter-ions, a fraction $f_u$ is uncondensed and moves like a co-ion; the condensed fraction $1 - f_u$ moves along the polymer chains with $\alpha_m D_j/3$ (`condensed_mobility_factor`), without the tortuosity factor (second line). $\xi_M$ is the Manning parameter and $\bar r$ the mean co-ion ratio (Eq 15) of the membrane's two faces:
+`membrane_diffusivity_model="kamcev"` (default): Manning–Meares. Co-ions (first line) feel the polymer's electrostatic field and the tortuosity. Of the counter-ions, a fraction $f_u$ is uncondensed and moves like a co-ion; the condensed fraction $1 - f_u$ moves along the polymer chains with $\alpha_m D_j/3$ (`condensed_mobility_factor`), without the tortuosity factor (second line). $\xi_M$ is the Manning parameter and $\bar r$ the mean co-ion ratio (Eq 15) of the membrane's two faces:
 
 $$
 \begin{aligned}
@@ -215,7 +215,7 @@ $$
 
 *Source:* Lugo 2026, Eq 3 (= Ledingham 2024a, Eqs 18–19 with unit activity coefficients), applied to the counter- and co-ion totals; the split by bulk share is ours.
 
-With ideal Donnan and `iem_diffusivity_model="kamcev"`, Eq 14 still needs $r$, which then solves $r(1+r) = C_{ct}C_{co}/X^2$.
+With ideal Donnan and `membrane_diffusivity_model="kamcev"`, Eq 14 still needs $r$, which then solves $r(1+r) = C_{ct}C_{co}/X^2$.
 
 Log partition coefficient of the counter-ions at a face, used in the Donnan potential (Eq 39). Activities replace concentrations with `has_activity_potentials` (default: on with Donnan–Manning):
 
@@ -560,7 +560,7 @@ All `Var`s are fixed at build time (change with `.fix(value)`); `Param`s are mut
 |---|---|---|
 | `finite_elements`, `transformation_method`, `transformation_scheme` | 10, finite difference, BACKWARD | discretization along $x$ (1 element gives the lumped form) |
 | `has_nonideal_donnan` | True | Donnan–Manning with Pitzer activities (Eqs 8–11, 15–16); False: ideal Donnan (Eq 17) |
-| `iem_diffusivity_model` | `kamcev` | AEM and CEM diffusivities of all ions: `kamcev` (Eq 14) or `lugo` (Eq 13) |
+| `membrane_diffusivity_model` | `kamcev` | AEM and CEM diffusivities of all ions: `kamcev` (Eq 14) or `lugo` (Eq 13) |
 | `has_activity_potentials` | None (= `has_nonideal_donnan`) | activities in Eqs 18 and 42; True needs `has_nonideal_donnan` |
 | `has_temperature_dependence` | True | $f_T$, $f_\nu$, $f_{ERS}$ of Eq 4; False sets them to 1 |
 | `has_kw_temperature_dependence` | False | $K_w(T)$ of Eq 5 |

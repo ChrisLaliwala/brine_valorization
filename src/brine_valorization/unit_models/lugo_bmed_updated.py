@@ -320,17 +320,19 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         ),
     )
     CONFIG.declare(
-        "iem_diffusivity_model",
+        "membrane_diffusivity_model",
         ConfigValue(
             default="kamcev",
             domain=In(["lugo", "kamcev"]),
-            description="Ion diffusivities in the AEM and CEM, applied to "
-            "counter-ions and co-ions alike",
+            description="Ion diffusivities in every membrane phase (AEM, CEM "
+            "and both BPM layers), for counter-ions and co-ions alike",
             doc="'lugo': Mackie-Meares tortuosity x exp(-O z^2) (Lugo Eqs 1-2, "
             "Fan et al. 2022), O set by the relative permittivity. 'kamcev': "
             "Manning-Meares, Kamcev et al. (2018) Eq 16 (counter-ions, with "
             "the condensed-counter-ion mobility factor alpha) and Eq 17 "
-            "(co-ions). The BPM layers always use the 'lugo' form.",
+            "(co-ions); the relative permittivity is then unused. The "
+            "calibrated BPM transition thickness and electrode voltage "
+            "default to the values fitted with the chosen model.",
         ),
     )
 
@@ -625,16 +627,18 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         self.manning_parameter.fix()
         self.condensed_mobility_factor = Var(
-            self.monopolar_set,
+            self.membrane_set,
             # 0: Manning's original limit (condensed counter-ions immobile),
-            # which reproduces the manufacturer resistances in 0.1 N NaCl
-            # (lugo_bmed_updated.md Section 3.10). Kamcev et al. (2018) Table 2
-            # fit 0.38 (AR103) and 0.68 (CR61) for the older generation.
+            # which reproduces the manufacturer resistances in 0.1 N NaCl of
+            # the AEM, the CEM and the BPM layer pair within about 20 %
+            # (lugo_bmed_updated.md Section 3.10). Kamcev et al. (2018)
+            # Table 2 fit 0.38 (AR103) and 0.68 (CR61) for the older
+            # generation.
             initialize=0,
             bounds=(0, 3),
             units=pyunits.dimensionless,
             doc="alpha of Kamcev et al. (2018) Eq 15, D_cond = alpha D^s / 3 "
-            "(iem_diffusivity_model='kamcev')",
+            "(membrane_diffusivity_model='kamcev')",
         )
         self.condensed_mobility_factor.fix()
         self.h_leakage_factor = Var(
@@ -815,7 +819,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             )
 
         has_nid = self.config.has_nonideal_donnan
-        has_mcd = self.config.iem_diffusivity_model == "kamcev"
+        has_mcd = self.config.membrane_diffusivity_model == "kamcev"
         has_act = self.config.has_activity_potentials
         if has_nid or has_mcd:
             # Solved for ln r: r spans ~1e-15 (pure-water start) to ~0.5
@@ -851,14 +855,18 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             th = b.water_volume_fraction[m]
             tau = (th / (2 - th)) ** 2
             d_s = b.diffusivity_solution[j] * b.diffusivity_temperature_factor[t, x]
-            if has_mcd and m in _MONOPOLAR:
-                # Kamcev et al. (2018), with A(1; X/xi) and f_u at the mean
-                # co-ion ratio r of the two faces (Kamcev's X = 1/r)
+            if has_mcd:
+                # Kamcev et al. (2018), with A(1; X/xi) and f_u at the co-ion
+                # ratio r (Kamcev's X = 1/r): the mean of the two faces of a
+                # monopolar membrane, the channel face of a BPM layer
                 xi = b.manning_parameter[m]
-                rbar = 0.5 * (
-                    b.donnan_coion_ratio[t, x, m, _ANODE_SIDE[m]]
-                    + b.donnan_coion_ratio[t, x, m, _CATHODE_SIDE[m]]
-                )
+                if m in _MONOPOLAR:
+                    rbar = 0.5 * (
+                        b.donnan_coion_ratio[t, x, m, _ANODE_SIDE[m]]
+                        + b.donnan_coion_ratio[t, x, m, _CATHODE_SIDE[m]]
+                    )
+                else:
+                    rbar = b.donnan_coion_ratio[t, x, m, _LAYER_FACE[m]]
                 elec = 1 - _manning_A(1 + 2 * xi * rbar) / 3
                 if j in _co_ions(m):
                     # Eq 17

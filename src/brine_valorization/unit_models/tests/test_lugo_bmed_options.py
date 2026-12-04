@@ -60,9 +60,9 @@ def test_manning_A():
     "opts",
     [
         {"has_kw_temperature_dependence": True, "has_nonideal_donnan": False,
-         "iem_diffusivity_model": "lugo"},
-        {"has_nonideal_donnan": True, "iem_diffusivity_model": "lugo"},
-        {"has_nonideal_donnan": False, "iem_diffusivity_model": "kamcev"},
+         "membrane_diffusivity_model": "lugo"},
+        {"has_nonideal_donnan": True, "membrane_diffusivity_model": "lugo"},
+        {"has_nonideal_donnan": False, "membrane_diffusivity_model": "kamcev"},
         {},  # defaults: Donnan-Manning + Manning-Meares (Kamcev) diffusivities
         {"has_activity_potentials": True},
     ],
@@ -101,27 +101,31 @@ def test_nonideal_donnan_raises_acid_coion_uptake():
         assert_optimal_termination(get_solver().solve(m))
         return value(m.fs.unit.conc_membrane[0, 1, "AEM", "acid", "H_+"])
 
-    assert h_uptake(iem_diffusivity_model="lugo") > 2 * h_uptake(
-        has_nonideal_donnan=False, iem_diffusivity_model="lugo")
+    assert h_uptake(membrane_diffusivity_model="lugo") > 2 * h_uptake(
+        has_nonideal_donnan=False, membrane_diffusivity_model="lugo")
 
 
 @pytest.mark.core
 @pytest.mark.component
 def test_kamcev_diffusivities():
-    """Kamcev et al. (2018) Eqs 16-17: co-ions tau (1 - A/3); counter-ions
+    """Kamcev et al. (2018) Eqs 16-17 in every membrane phase (AEM, CEM and
+    both BPM layers): co-ions tau (1 - A/3); counter-ions
     f_u tau (1 - A/3) + (1 - f_u) alpha / 3, with f_u = (1/xi + r)/(1 + r)."""
     m = build(MID, finite_elements=2, unit_class=LugoBMEDUpdated,
-              iem_diffusivity_model="kamcev")
+              membrane_diffusivity_model="kamcev")
     u = m.fs.unit
     u.condensed_mobility_factor["AEM"].fix(0.38)
+    u.condensed_mobility_factor["CEL"].fix(0.2)
     u.initialize()
     assert_optimal_termination(get_solver().solve(m))
-    for mem, ct, co in [("AEM", "Cl_-", "Na_+"), ("CEM", "Na_+", "Cl_-")]:
+    faces = {"AEM": ("acid", "salt"), "CEM": ("salt", "base"),
+             "AEL": ("base",), "CEL": ("acid",)}
+    for mem, ct, co in [("AEM", "Cl_-", "Na_+"), ("CEM", "Na_+", "Cl_-"),
+                        ("AEL", "OH_-", "Na_+"), ("CEL", "H_+", "Cl_-")]:
         th = value(u.water_volume_fraction[mem])
         tau = (th / (2 - th)) ** 2
         xi = value(u.manning_parameter[mem])
-        r = 0.5 * sum(value(u.donnan_coion_ratio[0, 1, mem, ch]) for ch in
-                      (("acid", "salt") if mem == "AEM" else ("salt", "base")))
+        r = sum(value(u.donnan_coion_ratio[0, 1, mem, ch]) for ch in faces[mem]) / len(faces[mem])
         elec = 1 - _manning_A(1 + 2 * xi * r) / 3
         f_u = (1 / xi + r) / (1 + r)
         alpha = value(u.condensed_mobility_factor[mem])

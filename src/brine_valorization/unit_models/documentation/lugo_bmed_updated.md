@@ -72,7 +72,7 @@ Code: `donnan_log_coion_ratio[t,x,m,ch]` ($\ln r$), `eq_donnan_manning`, `conc_m
 
 ### 2.1a Membrane diffusivities
 
-Mackie–Meares tortuosity as in the replica (Eqs 5.6–5.7), $\tau = [\phi_w/(2-\phi_w)]^2$. `iem_diffusivity_model` applies one electrostatic theory to every ion in the AEM and CEM:
+Mackie–Meares tortuosity as in the replica (Eqs 5.6–5.7), $\tau = [\phi_w/(2-\phi_w)]^2$. `membrane_diffusivity_model` applies one electrostatic theory to every ion in the AEM and CEM:
 
 - `kamcev` (default): Manning–Meares, Kamcev et al. (2018) Eqs 16–17. Co-ions: $D^m_j = D_j f_T\,\tau E$, with $E = 1 - A(1;\,X/\xi_M)/3$ and
   $$A = \sum_{(m_1,m_2)\neq(0,0)}\left[\pi(m_1^2+m_2^2) + 1 + 2\xi_M r\right]^{-2}.$$
@@ -384,7 +384,7 @@ The concentration dependence is not settled, though. The non-ideal Donnan factor
 Steps 1 and 2 are implemented as config flags on `LugoBMEDUpdated`, all off by default:
 - `has_kw_temperature_dependence`: $pK_w(T)$ of Harned & Robinson (1940), 13.995 at 25 °C.
 - `has_nonideal_donnan`: Donnan–Manning sorption (Kitto & Kamcev 2022, Eqs 16–21, 1:1 ions, $\xi_M \ge 1$) with Pitzer single-ion activities in the solution (`pitzer.py`, PHREEQC `pitzer.dat` parameters, within 0.4 % of Reaktoro).
-- `has_manning_coion_diffusivity` (since replaced by `iem_diffusivity_model`, Section 3.10): Manning–Meares co-ion diffusivity (Kamcev et al. 2018, Eq 17) in place of $\exp(-O z^2)$ for co-ions, with $\exp(-O z^2)$ kept for the counter-ions.
+- `has_manning_coion_diffusivity` (since replaced by `membrane_diffusivity_model`, Section 3.10): Manning–Meares co-ion diffusivity (Kamcev et al. 2018, Eq 17) in place of $\exp(-O z^2)$ for co-ions, with $\exp(-O z^2)$ kept for the counter-ions.
 
 $\xi_M = 2$ is not fitted. It is the "rough first approximation for commercial IEMs" of Kitto & Kamcev (2022). Tests are in `tests/test_lugo_bmed_options.py`.
 
@@ -550,7 +550,7 @@ The low measured acid current efficiency (0.33, against 0.53 for the base) is co
 
 **Why the earlier default was dropped.** The default of Sections 3.7–3.9 used Manning–Meares (Kamcev et al. 2018, Eq 17) for the co-ions and Lugo's $\exp(-O z^2)$ for the counter-ions of the same membrane. These are two different electrostatic theories. In Manning–Meares, uncondensed counter-ions and co-ions get the same factor $1 - A/3$. The mix instead gave the AEM counter-ions 0.43 and its co-ions 0.90 at mid-batch, which neither theory predicts. Its counter-ion side also carried $\varepsilon_r$, which was calibrated with $\exp(-O z^2)$ (Section 3.4). The mix was chosen from variants run on the same batch, and there is no basis for expecting it to extrapolate to other conditions.
 
-**What replaces it.** `iem_diffusivity_model` applies one theory to every ion in the AEM and CEM:
+**What replaces it.** `membrane_diffusivity_model` applies one theory to every ion in the AEM and CEM:
 - `lugo`: $\exp(-O z^2)$ for all ions (Lugo Eqs 1–2).
 - `kamcev`: Kamcev et al. (2018) Eq 17 for co-ions and Eq 16 for counter-ions (Section 2.1a; reference document Eq 14).
 
@@ -588,7 +588,7 @@ The plots are `analysis/lugo_bmed_validation/results/diffusivity_fig2_concentrat
 - **Kamcev with the Table 2 $\alpha$** makes the IEMs 3.5–8 times more conductive (in the 0.1 N test). $V_{stack}$ falls to 7.5 → 7.2 V against a measured 8.8 → 8.7 V, and the acid gets worse (26 %). The faster counter-ions take a larger share of the AEM current, so less H⁺ leaks. Matching the voltage would need the BPM and electrode calibration redone, and the acid would still be off.
 - **Robustness.** Both single-theory models fail the same 3 of 40 cold starts, all in `initialize()`: dilute acid (1.7–59 mM HCl) at 650–960 A m⁻², two of them with 0.24–0.28 M NaCl in the acid. The mixed model passed all 40. The jump test gives 21/40 for Kamcev $\alpha$ = 0, the same as the mixed model. In the batch every step solves; the only re-initializations are at 1–2 min, as in every earlier variant. With $\alpha > 0$, neither `initialize()` from the deionized start nor the t = 0 supply-limit search converges directly. That run was made with `run_kamcev_alpha.py`, which does both at $\alpha$ = 0 and then steps $\alpha$ up; the solved states are those of the target $\alpha$.
 
-**Adopted.** `iem_diffusivity_model="kamcev"` with $\alpha$ = 0 (`condensed_mobility_factor`), $\xi_M$ = 2 and $\xi_{\mathrm{H^+}}$ = 1. The earlier mixed option no longer exists. `iem_diffusivity_model="lugo"` (optionally with a fitted $\xi_{\mathrm{H^+}}$) remains available for comparison with Lugo.
+**Adopted.** `membrane_diffusivity_model="kamcev"` with $\alpha$ = 0 (`condensed_mobility_factor`), $\xi_M$ = 2 and $\xi_{\mathrm{H^+}}$ = 1. The earlier mixed option no longer exists. `membrane_diffusivity_model="lugo"` (optionally with a fitted $\xi_{\mathrm{H^+}}$) remains available for comparison with Lugo.
 
 **Extrapolation.** Each option now rests on a single theory. Kamcev's was derived and tested for 1:1 salts (NaCl, 0.01–1 M). Applying one $f_u$ and $\alpha$ to all counter-ions of the HCl + NaCl and NaOH + NaCl mixtures is our extension. With $\alpha$ = 0 it introduces no assumption about the relative mobility of condensed H⁺, Na⁺, Cl⁻ and OH⁻.
 

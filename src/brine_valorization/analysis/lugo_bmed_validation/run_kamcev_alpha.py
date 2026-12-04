@@ -1,4 +1,4 @@
-"""Calibrated Lugo batch (lugo_batch.run) for iem_diffusivity_model="kamcev"
+"""Calibrated Lugo batch (lugo_batch.run) for membrane_diffusivity_model="kamcev"
 with a condensed-counter-ion mobility alpha > 0 (lugo_bmed_updated.md
 Section 3.10).
 
@@ -58,5 +58,5 @@ def limit(m, solver, v_max, i_prev, **kw):
 LB.limit_voltage = limit
 
 LB.run(1.0, 1.0, 180.0, 5, None, sys.argv[3], heat_fraction=0.25, model="updated",
-       v_max=30.0, holdup=3e-4, iem_diffusivity_model="kamcev",
+       v_max=30.0, holdup=3e-4, membrane_diffusivity_model="kamcev",
        overrides={f"condensed_mobility_factor[{k}]": v for k, v in ALPHA.items()})

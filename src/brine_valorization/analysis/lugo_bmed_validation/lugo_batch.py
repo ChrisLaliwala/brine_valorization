@@ -473,16 +473,16 @@ if __name__ == "__main__":
                    help="relative permittivity of the CEM only")
     p.add_argument("--v-t", type=float, default=None,
                    help="thermal voltage V_t, V (default: model value, 0.3 V)")
-    p.add_argument("--iem-diffusivity", default=None, choices=["lugo", "kamcev"],
-                   help="updated model: AEM/CEM diffusivity model (default: model default)")
+    p.add_argument("--membrane-diffusivity", default=None, choices=["lugo", "kamcev"],
+                   help="updated model: diffusivity model of all membranes (default: model default)")
     p.add_argument("--alpha-aem", type=float, default=None,
                    help="updated model, kamcev: condensed-counter-ion mobility alpha, AEM")
     p.add_argument("--alpha-cem", type=float, default=None,
                    help="updated model, kamcev: condensed-counter-ion mobility alpha, CEM")
     p.add_argument("--out", default=None, help="CSV output path")
     a = p.parse_args()
-    replica_switches = ({} if a.iem_diffusivity is None
-                        else {"iem_diffusivity_model": a.iem_diffusivity}) \
+    replica_switches = ({} if a.membrane_diffusivity is None
+                        else {"membrane_diffusivity_model": a.membrane_diffusivity}) \
         if a.model == "updated" else dict(
         iem_transport_ions=IEMTransportIons[a.tn_ions],
         bpm_salt_split=BPMSaltSplit[a.bpm_split],
