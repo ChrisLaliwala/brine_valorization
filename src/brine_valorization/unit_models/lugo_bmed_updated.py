@@ -17,8 +17,11 @@
 #   4. The IEM voltage is the sum of the two Donnan potentials and the
 #      internal drop, replacing R_m i + (2 alpha - 1) RT/F ln(C2/C1).
 #   5. BPM salt leakage and water fluxes are single-valued.
-#   6. Recalibrated eps_r, BPM transition thickness and electrode voltage
-#      (documentation Section 3.4).
+#   6. Ion fluxes and conductances on the swollen-membrane concentration
+#      basis (theta_w times the sorbed-water Donnan concentrations; Kamcev et
+#      al. 2018 SI S1), with alpha fitted to the manufacturer resistances,
+#      and a recalibrated BPM transition thickness and electrode voltage
+#      (documentation Sections 3.4, 3.10 and 3.11).
 # Everything else (properties, BPM, DBL, temperature dependence) is as in
 # lugo_bmed.py.
 #################################################################################
@@ -591,11 +594,11 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         self.relative_permittivity = Var(
             self.membrane_set,
-            # AEM/CEM: fitted to the manufacturer resistances in 0.1 N NaCl
-            # (Lugo et al. 2025 Table 1: 5.1 and 7.5 ohm cm2) with the
-            # Donnan and Mackie-Meares equations of this model; BPM layers:
-            # 60 (Fan et al. 2022 fit 51-74)
-            initialize={"AEM": 47, "CEM": 57, "AEL": 60, "CEL": 60},
+            # 60 for all membranes (Fan et al. 2022 fit 51-74). With fluxes on
+            # the swollen-membrane basis no value reproduces the manufacturer
+            # resistances (lugo_bmed_updated.md Section 3.11). Used only with
+            # membrane_diffusivity_model='lugo'.
+            initialize=60,
             bounds=(1, 100),
             units=pyunits.dimensionless,
             doc="Membrane relative permittivity eps_r (D1)",
@@ -628,13 +631,12 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         self.manning_parameter.fix()
         self.condensed_mobility_factor = Var(
             self.membrane_set,
-            # 0: Manning's original limit (condensed counter-ions immobile),
-            # which reproduces the manufacturer resistances in 0.1 N NaCl of
-            # the AEM, the CEM and the BPM layer pair within about 20 %
-            # (lugo_bmed_updated.md Section 3.10). Kamcev et al. (2018)
-            # Table 2 fit 0.38 (AR103) and 0.68 (CR61) for the older
-            # generation.
-            initialize=0,
+            # Fitted to the manufacturer resistances in 0.1 N NaCl (Lugo et
+            # al. 2025 Table 1: AEM 5.1, CEM 7.5, BPM 3.2 ohm cm2 per layer
+            # membrane) with this model's equations, fluxes on the
+            # swollen-membrane basis (lugo_bmed_updated.md Section 3.11).
+            # Kamcev et al. (2018) Table 2: 0.38 (AR103), 0.68 (CR61).
+            initialize={"AEM": 0.23, "CEM": 0.24, "AEL": 0.40, "CEL": 0.40},
             bounds=(0, 3),
             units=pyunits.dimensionless,
             doc="alpha of Kamcev et al. (2018) Eq 15, D_cond = alpha D^s / 3 "
@@ -1108,8 +1110,12 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
         )
         def flux_ion(b, t, x, m, j):
             y = b.charge[j] * b.membrane_field[t, x, m]
+            # theta_w converts the sorbed-water concentrations of Donnan to
+            # the swollen-membrane basis on which D^m is defined (Kamcev et
+            # al. 2018, Results and SI S1)
             return (
-                b.diffusivity_membrane[t, x, m, j]
+                b.water_volume_fraction[m]
+                * b.diffusivity_membrane[t, x, m, j]
                 / b.membrane_thickness[m]
                 * (
                     b.conc_membrane[t, x, m, _ANODE_SIDE[m], j] * _goldman(y)
@@ -1194,6 +1200,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 2
                 * F
                 * dsalt
+                * b.water_volume_fraction[lay]
                 * cco
                 / (b.membrane_thickness[lay] * smooth_max(2 * tstar - 1, 1e-3, 1e-5))
             )
@@ -1224,11 +1231,13 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             if self.config.bpm_salt_split == BPMSaltSplit.fixed:
                 return b.bpm_na_fraction
             wna = (
-                b.diffusivity_membrane[t, x, "AEL", "Na_+"]
+                b.water_volume_fraction["AEL"]
+                * b.diffusivity_membrane[t, x, "AEL", "Na_+"]
                 * b.conc_membrane[t, x, "AEL", "base", "Na_+"]
             )
             wcl = (
-                b.diffusivity_membrane[t, x, "CEL", "Cl_-"]
+                b.water_volume_fraction["CEL"]
+                * b.diffusivity_membrane[t, x, "CEL", "Cl_-"]
                 * b.conc_membrane[t, x, "CEL", "acid", "Cl_-"]
             )
             eps = 1e-30 * pyunits.m**2 / pyunits.s * pyunits.mol / pyunits.m**3
@@ -1391,6 +1400,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             return pyunits.convert(
                 F**2
                 / (R * _temperature(t, x))
+                * b.water_volume_fraction[m]
                 * sum(
                     b.charge[j] ** 2
                     * b.diffusivity_membrane[t, x, m, j]
@@ -1439,9 +1449,17 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
                 / F**2
                 * (
                     b.membrane_thickness["AEL"]
-                    / (b.diffusivity_membrane[t, x, "AEL", "OH_-"] * b.fixed_charge["AEL"])
+                    / (
+                        b.water_volume_fraction["AEL"]
+                        * b.diffusivity_membrane[t, x, "AEL", "OH_-"]
+                        * b.fixed_charge["AEL"]
+                    )
                     + b.membrane_thickness["CEL"]
-                    / (b.diffusivity_membrane[t, x, "CEL", "H_+"] * b.fixed_charge["CEL"])
+                    / (
+                        b.water_volume_fraction["CEL"]
+                        * b.diffusivity_membrane[t, x, "CEL", "H_+"]
+                        * b.fixed_charge["CEL"]
+                    )
                     + transition(t, x) / b.diffusivity_temperature_factor[t, x]
                 ),
                 to_units=pyunits.ohm * pyunits.m**2,
@@ -1463,6 +1481,7 @@ class LugoBMEDUpdatedData(InitializationMixin, UnitModelBlockData):
             kappa = (
                 F**2
                 / (R * _temperature(t, x))
+                * b.water_volume_fraction["CEM"]
                 * b.diffusivity_membrane[t, x, "CEM", "Na_+"]
                 * cct
             )

@@ -179,7 +179,7 @@ $$
 
 Kamcev writes the argument of $A$ and $f_u$ with his $X = C^m_A/C^m_s$, the fixed charge over the sorbed salt. That is $1/\bar r$ here, so his $A(1; X/\xi)$ is $A(1 + 2\xi_M\bar r)$ and his $f_u = (X/\xi + 1)/(X + 1)$ is the $f_u$ above.
 
-The default $\alpha_m = 0$ is Manning's original limit, in which condensed counter-ions do not move. It reproduces the manufacturer resistances in 0.1 N NaCl (AEM 5.0 against 5.1 Ω cm², CEM 9.0 against 7.5 Ω cm², BPM layer pair 7.9 against 6.4 Ω cm²) with no fitted parameter. Kamcev's fitted values for older membranes of the same families (0.38 for AR103, 0.68 for CR61, Table 2) make the membranes 2.5–8 times more conductive than the manufacturer values. `lugo_bmed_updated.md` Section 3.10 has the comparison.
+The defaults, $\alpha$ = 0.23 (AEM), 0.24 (CEM) and 0.40 (each BPM layer), are fitted to the manufacturer resistances in 0.1 N NaCl (AEM 5.1, CEM 7.5, BPM layer pair 6.4 Ω cm²), with fluxes on the swollen-membrane basis (Section 2.7). The two newer monopolar membranes give nearly the same value. The layer value lies close to Kamcev's 0.38 for AR103 (Table 2), the family of the anion-exchange layer; his 0.68 for CR61 is higher. With $\alpha$ = 0 (Manning's original limit, condensed counter-ions immobile) the model would give 13, 30 and 17 Ω cm². `lugo_bmed_updated.md` Section 3.11 has the calibration.
 
 The lattice sum is evaluated as $\sum_{n\le30} r_2(n)/(\pi n + s)^2 + 1/(30.5\pi + s)$, where $r_2(n)$ counts the lattice points with $m_1^2 + m_2^2 = n$ (error < 2×10⁻⁴).
 
@@ -242,12 +242,14 @@ $$
 Nernst–Planck with a constant internal field (Goldman). $\psi_m$ is the dimensionless potential drop across the membrane phase, $F(\phi_{an} - \phi_{ca})/RT$, and $g(y) = y/(1-e^{-y})$, evaluated at $y + 10^{-6}$ to stay finite at $y = 0$:
 
 $$
-J_{j,m} = \frac{D^m_j}{\ell_m}\Big[C^m_{j,an}\,g(z_j\psi_m) - C^m_{j,ca}\,g(-z_j\psi_m)\Big] \tag{20}
+J_{j,m} = \frac{\theta_{w,m}D^m_j}{\ell_m}\Big[C^m_{j,an}\,g(z_j\psi_m) - C^m_{j,ca}\,g(-z_j\psi_m)\Big] \tag{20}
 $$
 
 *Code:* [`membrane_field`](../lugo_bmed_updated.py#L1091-L1099) (lugo_bmed_updated.py L1091–1099), [`flux_ion`](../lugo_bmed_updated.py#L1101-L1118) (lugo_bmed_updated.py L1101–1118), [`_goldman`](../lugo_bmed_updated.py#L159-L162) (lugo_bmed_updated.py L159–162)
 
 *Source:* Goldman 1943, Eq 11 (its Nernst–Planck Eq 1 integrated at constant field); the $10^{-6}$ offset is ours.
+
+**Concentration basis.** $C^m$ from Donnan (Section 2.6) is per volume of sorbed water, the basis of the equilibrium. Fluxes per geometric membrane area, and the diffusivities $D^m$ of Eq 14, are on the swollen-membrane basis, $\theta_w C^m$ (Kamcev 2018, Results, and Supporting Information S1, where $\kappa = (F^2/RT)\sum D^m C^m$ with $C$ in mol per cm³ of swollen membrane). Every transport quantity below (Eqs 20, 26, 28, 37–39) therefore carries $\theta_w$. Eq 19 and the Donnan equations do not: the factor cancels or does not apply.
 
 One $\psi_m$ per membrane is fixed by the current it carries, so the ion fluxes always carry exactly $i$ and the channels stay electroneutral:
 
@@ -304,7 +306,7 @@ $$
 *Source:* the two-ion salt diffusivity is the 1:1 case of CRC 2016, p 5-75 ($D_{salt}$). The BPM papers use one common diffusivity instead: Strathmann 1997 (p 129), Wilhelm 2001 (p 20), Culcasi 2022 (Eqs 4–5). $t^*$ is Strathmann's counter-ion transport number (p 129), summed here over both counter-ions.
 
 $$
-i_{lim,lay} = \frac{2F\,D^{lay}_{\mathrm{NaCl}}\,C^{lay}_{co,s}}{\ell_{lay}\,\mathrm{smax}(2t^*_{lay}-1,\,10^{-3};\,10^{-5})}, \qquad i_{lim} = \mathrm{smin}(i_{lim,AEL},\,i_{lim,CEL};\,10^{-3}\ \mathrm{A\,m^{-2}}) \tag{26}
+i_{lim,lay} = \frac{2F\,\theta_{w,lay}D^{lay}_{\mathrm{NaCl}}\,C^{lay}_{co,s}}{\ell_{lay}\,\mathrm{smax}(2t^*_{lay}-1,\,10^{-3};\,10^{-5})}, \qquad i_{lim} = \mathrm{smin}(i_{lim,AEL},\,i_{lim,CEL};\,10^{-3}\ \mathrm{A\,m^{-2}}) \tag{26}
 $$
 
 *Code:* [`bpm_layer_limiting_current`](../lugo_bmed_updated.py#L1183-L1199) (lugo_bmed_updated.py L1183–1199), [`bpm_limiting_current`](../lugo_bmed_updated.py#L1201-L1207) (lugo_bmed_updated.py L1201–1207)
@@ -324,7 +326,7 @@ $$
 Na⁺ share of that current, `selectivity` (default) or `fixed` (`bpm_na_fraction`):
 
 $$
-f_{Na} = \frac{D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}}}{D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}} + D^{CEL}_{\mathrm{Cl^-}}C^{CEL}_{\mathrm{Cl^-}}} \tag{28}
+f_{Na} = \frac{\theta_{w,AEL}D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}}}{\theta_{w,AEL}D^{AEL}_{\mathrm{Na^+}}C^{AEL}_{\mathrm{Na^+}} + \theta_{w,CEL}D^{CEL}_{\mathrm{Cl^-}}C^{CEL}_{\mathrm{Cl^-}}} \tag{28}
 $$
 
 *Code:* [`bpm_na_share`](../lugo_bmed_updated.py#L1222-L1235) (lugo_bmed_updated.py L1222–1235)
@@ -420,7 +422,7 @@ $$
 Membrane conductivity at a face (diagnostic) and the effective resistance of a monopolar membrane, which includes its diffusion potential:
 
 $$
-\kappa^m = \frac{F^2}{RT}\sum_j z_j^2D^m_jC^m_j, \qquad R_m = \frac{RT}{F}\,\frac{\psi_m}{i} \tag{37}
+\kappa^m = \frac{F^2}{RT}\,\theta_w\sum_j z_j^2D^m_jC^m_j, \qquad R_m = \frac{RT}{F}\,\frac{\psi_m}{i} \tag{37}
 $$
 
 *Code:* [`conductivity_membrane_face`](../lugo_bmed_updated.py#L1387-L1401) (lugo_bmed_updated.py L1387–1401), [`resistance_membrane`](../lugo_bmed_updated.py#L1403-L1415) (lugo_bmed_updated.py L1403–1415)
@@ -430,7 +432,7 @@ $$
 BPM resistance: the two layers with their counter-ion at $X$, plus the transition layer of thickness $2l$, which holds only water-ionization H⁺ and OH⁻ at $\sqrt{K_w}$ each (switched off with `has_bpm_transition_resistance=False`):
 
 $$
-R_{BPM} = \frac{RT}{F^2}\Big[\frac{\ell_{AEL}}{D^{AEL}_{\mathrm{OH^-}}X_{AEL}} + \frac{\ell_{CEL}}{D^{CEL}_{\mathrm{H^+}}X_{CEL}} + \frac{2l}{(D_{\mathrm{H^+}} + D_{\mathrm{OH^-}})\,f_T\sqrt{K_w}}\Big] \tag{38}
+R_{BPM} = \frac{RT}{F^2}\Big[\frac{\ell_{AEL}}{\theta_{w,AEL}D^{AEL}_{\mathrm{OH^-}}X_{AEL}} + \frac{\ell_{CEL}}{\theta_{w,CEL}D^{CEL}_{\mathrm{H^+}}X_{CEL}} + \frac{2l}{(D_{\mathrm{H^+}} + D_{\mathrm{OH^-}})\,f_T\sqrt{K_w}}\Big] \tag{38}
 $$
 
 *Code:* [`transition`](../lugo_bmed_updated.py#L1423-L1430) (lugo_bmed_updated.py L1423–1430), [`resistance_bpm`](../lugo_bmed_updated.py#L1432-L1448) (lugo_bmed_updated.py L1432–1448)
@@ -440,7 +442,7 @@ $$
 Solution, end-CEM and electrode-rinse (ERS) resistances. $\beta$ is the spacer shadow factor, $\delta$ the channel thickness, and $C_{ERS}$ the ERS Na⁺ concentration:
 
 $$
-R_{sol,ch} = \frac{\beta\delta}{\kappa_{ch}}, \qquad R_{CEM@ERS} = \frac{\ell_{CEM}}{\frac{F^2}{RT}D^{CEM}_{\mathrm{Na^+}}\,\frac X2\big(1 + \sqrt{1 + 4C_{ERS}^2/X^2}\big)}, \qquad R_{ERS} = \frac{\beta\,\delta_{ERS}}{\kappa_{ERS}f_{ERS}} \tag{39}
+R_{sol,ch} = \frac{\beta\delta}{\kappa_{ch}}, \qquad R_{CEM@ERS} = \frac{\ell_{CEM}}{\frac{F^2}{RT}\theta_{w,CEM}D^{CEM}_{\mathrm{Na^+}}\,\frac X2\big(1 + \sqrt{1 + 4C_{ERS}^2/X^2}\big)}, \qquad R_{ERS} = \frac{\beta\,\delta_{ERS}}{\kappa_{ERS}f_{ERS}} \tag{39}
 $$
 
 *Code:* [`resistance_solution`](../lugo_bmed_updated.py#L1450-L1457) (lugo_bmed_updated.py L1450–1457), [`resistance_cem_ers`](../lugo_bmed_updated.py#L1459-L1472) (lugo_bmed_updated.py L1459–1472), [`resistance_ers`](../lugo_bmed_updated.py#L1548-L1555) (lugo_bmed_updated.py L1548–1555)
@@ -532,10 +534,10 @@ All `Var`s are fixed at build time (change with `.fix(value)`); `Param`s are mut
 | `membrane_thickness` (AEM/CEM/AEL/CEL) | 0.45 / 0.44 / 0.30 / 0.30 mm | Lugo 2026 Table 1 |
 | `ion_exchange_capacity` | 2.5 / 2.6 / 2.37 / 2.2 mol kg⁻¹ | Lugo 2026 Table 1 |
 | `water_content` ($w$) | 0.34 / 0.26 / 0.39 / 0.44 | Lugo 2026 Table 1 |
-| `relative_permittivity` ($\varepsilon_r$) | 47 / 57 / 60 / 60 | used only with `membrane_diffusivity_model="lugo"`. AEM, CEM fitted to the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1); BPM within Fan 2022's 51–74 |
+| `relative_permittivity` ($\varepsilon_r$) | 60 | used only with `membrane_diffusivity_model="lugo"`; within Fan 2022's 51–74. With fluxes on the swollen-membrane basis no $\varepsilon_r$ reproduces the manufacturer resistances ([validation doc](lugo_bmed_updated.md) §3.11) |
 | `polymer_density` ($\rho_p$) | 1200 kg m⁻³ | assumption |
 | `manning_parameter` ($\xi_M$) | 2 | Kitto & Kamcev 2022 §2.2.1, first approximation for commercial IEMs |
-| `condensed_mobility_factor` ($\alpha$) AEM / CEM / AEL / CEL | 0 | Manning's limit (condensed counter-ions immobile); matches the manufacturer resistances (Eq 14) |
+| `condensed_mobility_factor` ($\alpha$) AEM / CEM / AEL / CEL | 0.23 / 0.24 / 0.40 / 0.40 | fitted to the manufacturer resistances in 0.1 N NaCl (Lugo 2025 Table 1; [validation doc](lugo_bmed_updated.md) §3.11); Kamcev 2018 Table 2: 0.38 (AR103), 0.68 (CR61) |
 | `h_leakage_factor` ($\xi_{\mathrm{H^+}}$) | 1 | 1 = no correction |
 | `current_density` ($i$) | 600 A m⁻² | Lugo 2026 |
 | `electrode_voltage` ($V_{el}$) | 6.3 V | fitted: measured $V_{app} - V_{stack} - 2R_{ERS}i$ ([validation doc](lugo_bmed_updated.md) §3.8) |

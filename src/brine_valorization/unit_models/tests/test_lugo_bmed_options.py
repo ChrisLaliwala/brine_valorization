@@ -134,8 +134,10 @@ def test_kamcev_diffusivities():
                          / (u.diffusivity_solution[j] * u.diffusivity_temperature_factor[0, 1]))
         assert rel(co) == pytest.approx(tau * elec, rel=1e-8)
         assert rel(ct) == pytest.approx(f_u * tau * elec + (1 - f_u) * alpha / 3, rel=1e-8)
-    # alpha = 0 by default; the AEM value was set
-    assert value(u.condensed_mobility_factor["CEM"]) == 0
+    # defaults fitted to the manufacturer resistances (Section 3.11); the
+    # AEM and CEL values were set above
+    assert value(u.condensed_mobility_factor["CEM"]) == pytest.approx(0.24)
+    assert value(u.condensed_mobility_factor["AEL"]) == pytest.approx(0.40)
 
 
 @pytest.mark.unit
