@@ -1,10 +1,11 @@
 """
 Electroneutrality of the NMSU and updated BMED models on the Lugo stack.
 
-The updated model must carry no net charge into any channel. The NMSU tests
-pin down the known imbalance and its two causes (see electroneutrality.md):
-they pass while the NMSU model behaves as documented and fail if it is
-changed, so a fix to it shows up here.
+Both models must carry no net charge into any channel. The NMSU tests check
+the fixes for the two causes of the former imbalance (bugs A and B of
+unit_models/documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md):
+the BPM Na+/Cl- leak is no longer switched off at initialization, and IEM
+diffusion carries no net current (diffusion potential, fix F2b).
 
 Run:  pytest src/brine_valorization/validation/test_electroneutrality.py
 """
@@ -35,8 +36,8 @@ def updated():
 
 @pytest.fixture(scope="module")
 def nmsu():
-    return {(s, fix): solve_nmsu(c, fix_bpm=fix, finite_elements=2)[1]
-            for s, c in (("mid", MID), ("salty", SALTY)) for fix in (False, True)}
+    return {s: solve_nmsu(c, finite_elements=2)[1]
+            for s, c in (("mid", MID), ("salty", SALTY))}
 
 
 @pytest.mark.component
@@ -80,26 +81,48 @@ def test_updated_outlets_electroneutral(updated, state):
 
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
-@pytest.mark.parametrize("fix", [False, True])
-def test_nmsu_breakdown_matches_mass_transfer(nmsu, state, fix):
-    """The mechanism breakdown adds up to the solved mass-transfer terms, and
-    the three channels together are charge-neutral (charge is conserved
-    over a triplet; it is only misplaced between channels)."""
-    u = nmsu[state, fix]
+def test_nmsu_breakdown_matches_mass_transfer(nmsu, state):
+    """The mechanism breakdown adds up to the solved mass-transfer terms and
+    to the model's own charge_flux_into_channel diagnostic."""
+    u = nmsu[state]
     for x in u.diluate.length_domain:
         bd = nmsu_breakdown(u, x)
         net = nmsu_net(u, x)
-        for ch in LUGO_CHANNELS:
+        for ch, k in (("salt", "diluate"), ("acid", "acidate"), ("base", "basate")):
             assert bd[ch]["net"] == pytest.approx(net[ch], abs=1e-6 * I)
-        assert sum(net.values()) == pytest.approx(0, abs=1e-6 * I)
+            assert value(u.charge_flux_into_channel[0, x, k]) == pytest.approx(
+                net[ch], abs=1e-6 * I)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("state", ["mid", "salty"])
+def test_nmsu_channels_electroneutral(nmsu, state):
+    """No net charge flux into any channel at any node."""
+    u = nmsu[state]
+    for x in u.diluate.length_domain:
+        for ch, q in nmsu_net(u, x).items():
+            assert q == pytest.approx(0, abs=1e-6 * I), (x, ch)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("state", ["mid", "salty"])
+def test_nmsu_outlets_electroneutral(nmsu, state):
+    """Outlet streams stay electroneutral, sum z_j c_j = 0."""
+    u = nmsu[state]
+    x = u.diluate.length_domain.last()
+    for k in ("diluate", "acidate", "basate"):
+        c_tot = sum(value(getattr(u, k).properties[0, x].conc_mol_phase_comp["Liq", j])
+                    for j in ("Na_+", "Cl_-"))
+        assert value(u.charge_concentration[0, x, k]) == pytest.approx(
+            0, abs=1e-8 * c_tot)
 
 
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_iem_migration_is_neutral(nmsu, state):
     """Fixed transport numbers summing to 1 make IEM migration carry exactly
-    i: migration is not a source of imbalance."""
-    u = nmsu[state, False]
+    i."""
+    u = nmsu[state]
     for x in u.diluate.length_domain:
         bd = nmsu_breakdown(u, x)
         assert bd["salt"]["IEM migration"] == pytest.approx(0, abs=1e-6 * I)
@@ -109,44 +132,35 @@ def test_nmsu_iem_migration_is_neutral(nmsu, state):
 
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
-def test_nmsu_bug_a_bpm_salt_flux_switched_off(nmsu, state):
-    """Bug A: initialization fixes the BPM Na+/Cl- flux at zero, so the BPM
-    carries only i - i_lim; acid and base are short of +-i_lim."""
-    u = nmsu[state, False]
+def test_nmsu_bpm_carries_current(nmsu, state):
+    """Bug A fixed: the BPM Na+/Cl- leak is active and carries i_lim; water
+    splitting carries the rest of i."""
+    u = nmsu[state]
+    for (t, x, p, j), v in u.elec_migration_bpem_flux.items():
+        if j in ("Na_+", "Cl_-"):
+            assert not v.fixed
     for x in u.diluate.length_domain:
         i_lim = value(u.current_dens_lim_bpem[0, x])
         bd = nmsu_breakdown(u, x)
-        assert bd["acid"]["BPM salt leak"] == 0
-        assert bd["acid"]["water splitting"] == pytest.approx(I - i_lim, rel=1e-6)
-        assert bd["acid"]["net"] - bd["acid"]["IEM diffusion"] == pytest.approx(
-            -i_lim, abs=1e-6 * I)
-        assert bd["base"]["net"] - bd["base"]["IEM diffusion"] == pytest.approx(
-            i_lim, abs=1e-6 * I)
+        assert bd["acid"]["BPM salt leak"] == pytest.approx(i_lim, rel=1e-6)
+        assert bd["acid"]["water splitting"] + bd["acid"]["BPM salt leak"] == \
+            pytest.approx(I, rel=1e-6)
     if state == "salty":
         assert i_lim > 20
 
 
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
-def test_nmsu_bug_a_repaired(nmsu, state):
-    """With the check repaired, the BPM passes i (water splitting + salt)."""
-    u = nmsu[state, True]
+def test_nmsu_diffusion_carries_no_current(nmsu, state):
+    """Bug B fixed: on each IEM, salt diffuses (non-zero ion fluxes) but the
+    diffusion potential makes the diffusive fluxes carry no net current."""
+    u = nmsu[state]
     for x in u.diluate.length_domain:
         bd = nmsu_breakdown(u, x)
-        for ch in ("acid", "base"):
-            assert bd[ch]["net"] == pytest.approx(bd[ch]["IEM diffusion"], abs=1e-6 * I)
-        assert bd["acid"]["water splitting"] + bd["acid"]["BPM salt leak"] == \
-            pytest.approx(I, rel=1e-6)
-
-
-@pytest.mark.component
-@pytest.mark.parametrize("state", ["mid", "salty"])
-def test_nmsu_bug_b_independent_diffusion(nmsu, state):
-    """Bug B: each ion diffuses on its own Fick law, so diffusion carries net
-    charge, a few % of i, even with bug A repaired. The salt channel imbalance
-    is diffusion only."""
-    u = nmsu[state, True]
-    for x in u.diluate.length_domain:
-        bd = nmsu_breakdown(u, x)
-        assert bd["salt"]["net"] == pytest.approx(bd["salt"]["IEM diffusion"], rel=1e-9)
-        assert 0.02 * I < bd["salt"]["net"] < 0.1 * I
+        for ch in LUGO_CHANNELS:
+            assert bd[ch]["IEM diffusion"] == pytest.approx(0, abs=1e-6 * I)
+        for mem, flux in (("cem", u.nonelec_mono_cem_flux),
+                          ("aem", u.nonelec_mono_aem_flux)):
+            # Without the diffusion potential these fluxes carried a few % of i
+            assert F * abs(value(flux[0, x, "Liq", "Na_+"])) > 1e-3 * I
+            assert abs(value(u.potential_diffusion_x[mem, 0, x])) > 1e-6

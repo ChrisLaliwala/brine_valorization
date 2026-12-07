@@ -13,6 +13,9 @@ the model is run as it exists in the repository, not refitted to Lugo.
 initialization routine ``disable_zero_transport_constraints`` fixes the BPM
 Na+/Cl- flux at zero because the BPM diffusivity is zero, although that flux
 does not depend on it. The model equations are unchanged.
+
+Bug A is now fixed in the model itself (fix F1a), so ``patch_bpm_check`` no
+longer changes anything; it is kept so older scripts still run.
 """
 
 from pyomo.environ import ConcreteModel, value

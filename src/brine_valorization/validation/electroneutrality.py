@@ -54,11 +54,10 @@ def nmsu_breakdown(u, x, t=0):
     bpm = flux(u.elec_migration_bpem_flux)
     gen_acid = flux(u.generation_cem_flux)
     gen_base = flux(u.generation_aem_flux)
-    stages = value(u.electrical_stage_num)
     out = {
         "salt": {
-            "IEM migration": -(_q(mig_aem) + _q(mig_cem)) / stages,
-            "IEM diffusion": -(_q(dif_aem) + _q(dif_cem)) / stages,
+            "IEM migration": -(_q(mig_aem) + _q(mig_cem)),
+            "IEM diffusion": -(_q(dif_aem) + _q(dif_cem)),
         },
         "acid": {
             "water splitting": _q(gen_acid),
