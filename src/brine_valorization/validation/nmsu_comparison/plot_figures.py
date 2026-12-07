@@ -242,6 +242,13 @@ def val(p, key):
     return p["summary"][key]
 
 
+def depleted(p, c_min=1.0):
+    """Na+ in the acid pushed to its lower bound (< c_min mol/m3) somewhere
+    in the stack: the fixed AEM co-ion transport number removes more Na+
+    than the acid holds, so the point is a model artifact."""
+    return min(p["profiles"]["c_acidate_Na_+"]) < c_min
+
+
 def fig9(sw):
     spec = (
         ("LCOP_HCl", 1, "LCOP HCl", "USD/kg"),
@@ -263,8 +270,16 @@ def fig9(sw):
                 continue
             ok = [p for p in sw[mdl] if not p.get("failed")]
             bad = [p for p in sw[mdl] if p.get("failed")]
-            ax.plot([p["nacl"] for p in ok], [val(p, key) * s for p in ok],
-                    color=COLOR[mdl], marker="o", ms=4, zorder=3)
+            xs = [p["nacl"] for p in ok]
+            ys = [val(p, key) * s for p in ok]
+            ax.plot(xs, ys, color=COLOR[mdl], zorder=3)
+            dep = [depleted(p) for p in ok]
+            ax.plot([x for x, d in zip(xs, dep) if not d],
+                    [y for y, d in zip(ys, dep) if not d], ls="none",
+                    marker="o", ms=4, color=COLOR[mdl], zorder=4)
+            ax.plot([x for x, d in zip(xs, dep) if d],
+                    [y for y, d in zip(ys, dep) if d], ls="none", marker="o",
+                    ms=6, mfc="white", mec=COLOR[mdl], mew=1.5, zorder=4)
             for p in bad:
                 ax.axvline(p["nacl"], color=COLOR[mdl], lw=1, ls=":", zorder=2)
         ax.set_title(title, loc="left")
@@ -275,8 +290,12 @@ def fig9(sw):
     fig.suptitle("Flowsheet re-optimized at each feed concentration",
                  x=0.0, y=1.04, ha="left", fontsize=10.5, fontweight="bold",
                  color=TEXT)
-    fig.text(0.0, -0.02, "Dotted vertical line: the solver found no optimal "
-             "solution at that feed concentration for that model.",
+    fig.text(0.0, -0.035,
+             "Hollow markers: Na⁺ in the acid is at its lower bound (≈ 0) somewhere "
+             "in the stack. The fixed AEM transport number of Na⁺ (0.03) keeps "
+             "removing Na⁺ the acid no longer holds,\nso the optimizer is forced "
+             "to cut the current; these points are model artifacts, not "
+             "physical results. Dotted vertical line: no optimal solution found.",
              color=TEXT2, fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     save(fig, "fig9_feed_sweep")
