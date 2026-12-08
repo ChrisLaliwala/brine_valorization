@@ -6,6 +6,8 @@ Every equation below gives the Pyomo constraint name and the line range where it
 
 This model is WaterTAP's bipolar membrane electrodialysis 1D model (authors: Bi, Ladshaw, Hu, Dhanasekaran). It is **not** the Lugo et al. (2026) *J. Membr. Sci.* 742, 125113 model; see Section 17 for the differences.
 
+**Source paper.** The model is described and validated in Dhanasekaran, Senanayake, Lugo, Xu, Walker, Wang & Allu (2025), "Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range", *Chem. Eng. J.* 517, 163497, [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497). It is in the Zotero library. Each equation below has a **Source** note, and Section 18 maps the whole model to the paper. The notes describe the **original** model (before the electroneutrality fixes), which is what the line numbers in this file point to; a frozen copy of it is at `src/brine_valorization/validation/nmsu_original.py`.
+
 ---
 
 ## Contents
@@ -27,6 +29,7 @@ This model is WaterTAP's bipolar membrane electrodialysis 1D model (authors: Bi,
 15. [Which equations are active in the `bpmed.py` flowsheet](#15-which-equations-are-active-in-the-bpmedpy-flowsheet)
 16. [Implementation notes and inconsistencies](#16-implementation-notes-and-inconsistencies)
 17. [Comparison with Lugo et al. (2026)](#17-comparison-with-lugo-et-al-2026)
+18. [Mapping to the source paper (Dhanasekaran et al. 2025)](#18-mapping-to-the-source-paper-dhanasekaran-et-al-2025)
 
 ---
 
@@ -124,6 +127,8 @@ These are built by IDAES inside each `ControlVolume1DBlock`, not written out in 
 
 **Material balance**, each channel $k \in \{D, B, A\}$ and component $j$ (steady state; `dynamic` and `has_holdup` must be `False`, [L119–141](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L119-L141)):
 
+> **Source:** Dhanasekaran et al. (2025), Eq. 1 ($\nabla J_j + R_j = 0$, from Mareev et al. 2020) and Section 2.3 (Pyomo.DAE finite differences). The paper uses **50 elements** by default and reports 10 as enough in many cases; the NMSU validation used 5. Not stated: BACKWARD scheme.
+
 $$
 \frac{1}{L}\frac{d F_{k,j}}{dx} = \dot m_{k,j}(x)
 $$
@@ -150,6 +155,8 @@ with $\Delta P_k$ = `deltaP` (Pa m⁻¹) set in Section 13. Built at D [L551–5
 
 **(4.1) Membrane area** — `membrane_area_constraint`, [L703–705](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L703-L705)
 
+> **Source:** not written out in Dhanasekaran et al. (2025); Table 7 reports total membrane area.
+
 $$
 A_{bpm} = w\,L\,N
 $$
@@ -157,6 +164,8 @@ $$
 (Shadow factor is not applied here.)
 
 **(4.2) Channel velocities** — `eq_get_velocity_diluate` [L1128–1137](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1128-L1137), `eq_get_velocity_basate` [L1145–1156](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1145-L1156), `eq_get_velocity_acidate` [L1164–1175](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1164-L1175)
+
+> **Source:** not written out in Dhanasekaran et al. (2025). The paper's design study imposes a minimum diluate inlet velocity of 6 cm/s (Section 2.3); `bpmed.py` uses 5 cm/s.
 
 $$
 v_k(x) = \frac{Q_k(x)}{w\,\beta\,h_k\,\varepsilon\,N}, \qquad k \in \{D, B, A\}
@@ -168,6 +177,8 @@ $$
 
 **(5.1) Salt concentration on the base side of the BPM** — `eq_salt_aem`, [L1182–1199](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1182-L1199)
 
+> **Source:** $C_{\mathrm{NaCl,B}}$ in Dhanasekaran et al. (2025), Eq. 5. The paper calls it the NaCl concentration; the code uses Cl⁻, the co-ion that leaks through the BPM. The paper's text agrees ("chloride diffuses into the base channel", Section 3.3).
+
 $$
 c^{salt}_{aem}(x) =
 \begin{cases}
@@ -178,6 +189,8 @@ $$
 
 **(5.2) Salt concentration on the acid side of the BPM** — `eq_salt_cem`, [L1206–1224](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1206-L1224)
 
+> **Source:** $C_{\mathrm{NaCl,A}}$ in Dhanasekaran et al. (2025), Eq. 5; the code uses Na⁺.
+
 $$
 c^{salt}_{cem}(x) =
 \begin{cases}
@@ -187,6 +200,8 @@ c^{ref}_{cem} & \text{otherwise}
 $$
 
 **(5.3) Salt concentration in the diluate** — `eq_salt_dilu`, [L1231–1249](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1231-L1249)
+
+> **Source:** not in Dhanasekaran et al. (2025) (only feeds the optional Section 12).
 
 $$
 c^{salt}_{D}(x) =
@@ -199,6 +214,8 @@ $$
 In each case the original `smooth_min(Na⁺, Cl⁻)` is commented out; only one ion is used. The ion names `"Na_+"` and `"Cl_-"` are hard-coded.
 
 **(5.4) BPM limiting current density** — `eq_current_dens_lim_bpem`, [L1256–1276](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1256-L1276)
+
+> **Source:** Dhanasekaran et al. (2025), Eq. 5: $i_{lim} = 2\,D_{BPM}F\,(C_{\mathrm{NaCl,A}} + C_{\mathrm{NaCl,B}})^2/(\sigma\delta)$, after Wilhelm et al. (2001), Eq. 22: $i_{lim} = 2F D^m (c_s)^2/(s\,c_{FIX})$, with $c_s$ the salt concentration on each side and $s$ the thickness of **one** layer. **The three disagree.** With $\bar c = (C_A + C_B)/2$ and $\ell_{bpem} = 2s$: code $= F D \bar c^2/(X\ell)$, Wilhelm $= 4FD\bar c^2/(X\ell)$, paper $= 8FD\bar c^2/(X\ell)$. The code is 4× below Wilhelm and 8× below the paper's Eq. 5. A constant factor can be absorbed into $D_{salt}$, which is a fitted value, but the code then doesn't match the published equation.
 
 `InitialValue` ([L1261–1265](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1261-L1265)):
 
@@ -220,12 +237,16 @@ This is the co-ion (salt) leakage current through the BPM; it rises with the squ
 
 **(6.1) BPM voltage drop without catalyst** — `eq_voltage_membrane_drop_no_catalyst`, [L1283–1288](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1283-L1288)
 
+> **Source:** Dhanasekaran et al. (2025) only uses the catalyst formulation (Section 7). The non-catalyst branch follows Wilhelm et al. (2001), Eq. 3 ($J = (i_{APP} - i_{LIM})/F$).
+
 - `has_catalyst = True`: `Constraint.Skip`. $U_{bpm}$ is then determined by the catalyst equations (Section 7).
 - `has_catalyst = False`: raises `TypeError("The other config is broken, need to fix constraints.")`. The non-catalyst formulation (second Wien effect at a fraction of $i_{lim}$) is commented out at [L1289–1385](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1289-L1385).
 
 **In practice the model only builds with `has_catalyst=True`.**
 
 **(6.2) Total areal resistance** — `eq_get_total_areal_resistance_x`, [L1392–1480](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1392-L1480)
+
+> **Source:** Dhanasekaran et al. (2025), Section 3.1 and Table 4: $r = k_0 + k_1/c_{acid/base}$ (form from Galama et al. 2014), with $c$ the total acid and base mass concentration in kg m⁻³, fitted on NMSU batch III: $k_0 = 0.00984$ Ω m², $k_1 = 0.0216$. These are the code's $0.0492/5$ and $0.108/5$: the fit was made per triplet on the 5-triplet NMSU stack. Solution resistances $h/\kappa$ are "easily computed" (Section 2.1); $r_{{el}} = 0.01$ Ω m² (Table 6). Galama et al. is not in the Zotero library, so the original form wasn't checked.
 
 Without the diffusion layer ([L1443–1480](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1443-L1480)):
 
@@ -246,6 +267,8 @@ $$
 
 **(6.3) Current split at the BPM (catalyst)** — `eq_current_relationship`, [L1489–1493](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1489-L1493)
 
+> **Source:** Dhanasekaran et al. (2025), Section 2.1 ("production of protons and hydroxide ions occurs above the limiting current") and Wilhelm et al. (2001), Eq. 3. Matches.
+
 $$
 i(x) = i^{bpm}_{lim}(x) + F\,J_{split}(x)
 $$
@@ -253,6 +276,8 @@ $$
 The current through the BPM is carried by salt-ion leakage ($i^{bpm}_{lim}$) plus water splitting ($F J_{split}$).
 
 **(6.4) Current density from the electrical input** — `eq_get_current_density`, [L1500–1566](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1500-L1566)
+
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: the stack drop includes $\phi(x)$ over all membrane triplets plus the solution and membrane areal resistances. Matches; the paper gives no explicit formula.
 
 Constant current ([L1502–1508](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1502-L1508)):
 
@@ -277,6 +302,8 @@ where $\Phi$ depends on the configuration:
 
 **(6.5) Local stack voltage** — `eq_get_voltage_x`, [L1573–1629](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1573-L1629)
 
+> **Source:** as (6.4).
+
 Same expression as (6.4), with $V(x)$ on the right:
 
 $$
@@ -293,6 +320,8 @@ Built only when `has_catalyst=True` (`_make_catalyst`, [L2724–2805](../brine_v
 
 **(7.1) Non-dimensional field in the depletion layer** — `eq_voltage_membrane_drop_non_dim`, [L2768–2778](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2768-L2778)
 
+> **Source:** field from Dhanasekaran et al. (2025), Eq. 4: $\lambda = E\varepsilon_0\varepsilon_r/(F\sigma)$ with $\phi = E\lambda$, so $E = \sqrt{F\sigma\phi/(\varepsilon_0\varepsilon_r)}$. Matches. The prefactor is Strathmann et al. (1997), Eq. 35: $b = 0.09636\,E/(\varepsilon_r T^2)$. **The code has 0.0936, not 0.09636** (a dropped digit; the physical value $e^3/(8\pi\varepsilon_0 k_B^2)$ is 0.0970). At $U_{{bpm}}$ = 0.5–1.5 V ($b \approx$ 35–60 with the flowsheet values) this makes $f$, and so $J_{{split}}$, 20–25 % lower. Also note a convention difference: Strathmann takes $E = \Delta\varphi/(2\lambda)$ across the full layer $2\lambda$, while the paper and code use $E = \phi/\lambda$. The paper's source, Mareev et al. (2020), is not in the library, so this wasn't settled.
+
 $$
 \hat E(x) = \frac{0.0936}{T_B^2\,\varepsilon_r}\sqrt{\frac{F\,X\,U_{bpm}(x)}{\varepsilon_0\,\varepsilon_r}}
 $$
@@ -300,6 +329,8 @@ $$
 The square root is the field strength $E$ at the BPM junction for a depletion layer of fixed charge $X$ (V m⁻¹).
 
 **(7.2) Water-splitting flux** — `eq_flux_splitting`, [L2785–2805](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2785-L2805)
+
+> **Source:** Dhanasekaran et al. (2025), Eq. 3 (Eq. 2 of Mareev et al. 2020 with $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = 0$ in the depletion layer, which is why there is no $k_r$ term) and Eq. 4 for $\lambda$ (Melnikov 2022). Matches. The series is Strathmann et al. (1997), Eq. 34, term for term ($1 + b + b^2/3 + b^3/18 + b^4/180 + \dots$). Naming: the code's $k_a$ is the paper's $K_{{CEL}}$ and $k_b$ is $K_{{AEL}}$ (flowsheet $k_a$ = 10 mol m⁻³ = 0.01 M = $K_{{CEL}}$ in Table 6; $k_b$ = 5×10⁴ mol m⁻³ = 50 M = $K_{{AEL}}$ in Table 3).
 
 $$
 J_{split}(x) = k_2^0\,c_w\,f(\hat E)\left(\frac{X^{cat}_{cem}}{k_a} + \frac{X^{cat}_{aem}}{k_b}\right)\lambda(x)
@@ -329,6 +360,8 @@ Each flux constraint is indexed over all components $j$. Where the code returns 
 
 **(8.1a) Acid side** — `eq_generation_cem_flux`, [L1638–1697](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1638-L1697)
 
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: "water is consumed at the rate of $i_{diss}/F$, drawn equally from AEL and CEL side". Matches the catalyst branch.
+
 | $j$ | `has_catalyst=True` | `has_catalyst=False` |
 |---|---|---|
 | H⁺ | $G^A_{\mathrm{H^+}} = J_{split}$ [L1640–1644](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1640-L1644) | $G^A_{\mathrm{H^+}} = \max_\epsilon\!\left(i - i^{bpm}_{lim},0\right)/F$ [L1647–1665](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1647-L1665) |
@@ -336,6 +369,8 @@ Each flux constraint is indexed over all components $j$. Where the code returns 
 | others | fixed 0 [L1696](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1696) | fixed 0 |
 
 **(8.1b) Base side** — `eq_generation_aem_flux`, [L1706–1766](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1706-L1766)
+
+> **Source:** as (8.1a).
 
 | $j$ | `has_catalyst=True` | `has_catalyst=False` |
 |---|---|---|
@@ -349,6 +384,8 @@ With catalyst, total water consumed is $J_{split}$ (½ on each side), matching H
 
 **(8.2a) Through the CEM** (diluate → base) — `eq_elec_migration_mono_cem_flux`, [L1775–1789](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1775-L1789)
 
+> **Source:** Dhanasekaran et al. (2025), Eq. 6, first term $t^{IEM} i/(z_j F)$ (ED formulation of Wright et al. 2018). Transport numbers in Table 4 ($t_{cem,\mathrm{Na^+}}$ = 0.96, $t_{cem,\mathrm{Cl^-}}$ = 0.04); H⁺/OH⁻ transport "below detection limits" and set to zero (Section 3.1). Matches. Wright et al. is not in the library.
+
 $$
 J^{mig}_{cem,\mathrm{H_2O}} = t_{w,cem}\,\frac{i}{F}
 \qquad
@@ -359,6 +396,8 @@ H⁺ and OH⁻: fixed 0 ([L1788](../brine_valorization/src/brine_valorization/un
 
 **(8.2b) Through the AEM** (diluate → acid) — `eq_elec_migration_mono_aem_flux`, [L1798–1812](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1798-L1812)
 
+> **Source:** as (8.2a); Table 4 gives $t_{aem,\mathrm{Cl^-}}$ = 0.97, $t_{aem,\mathrm{Na^+}}$ = 0.03.
+
 $$
 J^{mig}_{aem,\mathrm{H_2O}} = t_{w,aem}\,\frac{i}{F}
 \qquad
@@ -368,6 +407,8 @@ $$
 For anions ($z_j<0$) the flux is positive (diluate → acid); for cations it is negative (acid → diluate).
 
 **(8.2c) Through the BPM** (base → acid) — `eq_elec_migration_bpem_flux`, [L1821–1872](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1821-L1872)
+
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: "assuming an equal split between the salt ions", $J^{BPM}_{\mathrm{Na}} = -0.5\,i_{lim}/F$, $J^{BPM}_{\mathrm{Cl}} = 0.5\,i_{lim}/F$; this is Wilhelm et al. (2001), Eqs. 6–7 ($i_{LIM} = 2FJ_{LIM}$ for a quasi-symmetric BPM). The catalyst branch matches. BPM water transport: the paper says the electrical and osmotic water fluxes are "expected to be the same as the CEM and AEM".
 
 $$
 J^{mig}_{bpm,\mathrm{H_2O}} = t_{w,bpem}\,\frac{i}{F}\qquad\text{[L1823–1825]}
@@ -388,6 +429,8 @@ With catalyst, the leakage current $i^{bpm}_{lim}$ is split 50/50 between every 
 ### 8.3 Non-electrical transport (osmosis and diffusion)
 
 **(8.3a) Through the CEM** — `eq_nonelec_mono_cem_flux`, [L1881–1934](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1881-L1934)
+
+> **Source:** Dhanasekaran et al. (2025), Eq. 6, second term $(D^{IEM}_j/\delta^{IEM})\,\Delta C_j$ (Wright et al. 2018). Diffusivities and water permeabilities in Table 4. Matches. The paper treats each ion independently too (no diffusion potential).
 
 Water (osmosis):
 
@@ -411,6 +454,8 @@ With diffusion layer, membrane-surface concentrations replace bulk ([L1918–192
 
 **(8.3b) Through the AEM** — `eq_nonelec_mono_aem_flux`, [L1943–1996](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1943-L1996)
 
+> **Source:** as (8.3a).
+
 $$
 J^{diff}_{aem,\mathrm{H_2O}} = \frac{\rho_w}{M_{\mathrm{H_2O}}}\,L_{p,aem}\,(\pi_A - \pi_D)\qquad\text{[L1967–1976]}
 $$
@@ -425,6 +470,8 @@ With diffusion layer: $-\tfrac{D_{aem,j}}{\ell_{aem}}\left(c^s_{aem,ar,j} - c^s_
 
 **(8.3c) Through the BPM** — `eq_nonelec_bpem_flux`, [L2005–2018](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2005-L2018)
 
+> **Source:** Dhanasekaran et al. (2025), Section 2.1 (osmosis as for the CEM and AEM). The sign question in note 16.9 isn't addressed.
+
 $$
 J^{diff}_{bpm,\mathrm{H_2O}} = \frac{\rho_w}{M_{\mathrm{H_2O}}}\,L_{p,bpem}\,(\pi_B - \pi_A)
 $$
@@ -438,6 +485,8 @@ All ions: fixed 0 ([L2017](../brine_valorization/src/brine_valorization/unit_mod
 These link the fluxes to the control-volume balances in Section 3. Units: mol m⁻¹ s⁻¹.
 
 **(9.1) Diluate** — `eq_mass_transfer_term_diluate`, [L2028–2040](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2028-L2040)
+
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: "the total sodium ion flux into the base channel is $J^{CEM}_{\mathrm{Na,elec}} + J^{CEM}_{\mathrm{Na,diff}} + J^{BPM}_{\mathrm{Na}}$", with "the same structure" for the other channels. Width, shadow factor and $N$ aren't written out, and the paper has no $N_{es}$.
 
 $$
 \dot m_{D,j} = -\left(J^{mig}_{aem,j} + J^{mig}_{cem,j} + J^{diff}_{aem,j} + J^{diff}_{cem,j}\right) w\,\beta\,\frac{N}{N_{es}}
@@ -463,6 +512,8 @@ $$
 
 **(10.1) Cumulative electrical power along the length** — `eq_power_electrical`, [L2091–2104](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2091-L2104); variable and derivative declared at [L559–572](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L559-L572)
 
+> **Source:** Dhanasekaran et al. (2025), Section 2.3 (Pyomo.DAE used "to obtain quantities such as power utilisation"). The paper limits stack power to **12.1 kW** (Section 2.3, 163 triplets); the code's bound on `power_electrical_x` is 121 000 W, ten times larger, and a commented-out `power_electrical` still has `bounds=(0, 12100)` (L826–833).
+
 $$
 P(0) = 0\ \ \text{(fixed, [L2093])},\qquad
 \frac{dP}{dx} = V(x)\,i(x)\,N_{es}\,w\,\beta\,L
@@ -471,6 +522,8 @@ $$
 Total stack power $= P(1)$ (`get_power_electrical`, [L4299–4302](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L4299-L4302)).
 
 **(10.2) Specific energy per volume of diluate** — `eq_specific_power_electrical`, [L2110–2120](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2110-L2120)
+
+> **Source:** differs: Dhanasekaran et al. (2025) reports SEC in kWh per kg NaOH (Table 7).
 
 $$
 SEC\ [\text{kWh m}^{-3}] \times Q_D(1) = P(1)
@@ -483,6 +536,8 @@ $$
 ## 11. Optional: non-ohmic membrane potential
 
 Built when `has_nonohmic_potential_membrane=True` (`_make_performance_nonohm_mem`, [L2122–2208](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2122-L2208)). **Off by default and off in the `bpmed.py` flowsheet.** Uses the surface-concentration variable $c^s_{m,side,j}$ = `conc_mem_surf_mol_x`, declared at [L1051–1065](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1051-L1065).
+
+> **Source:** not in Dhanasekaran et al. (2025) (off in the paper's runs).
 
 **(11.1) Surface concentrations equal bulk (no diffusion layer)** — `eq_set_surface_conc`, [L2142–2166](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2142-L2166)
 
@@ -505,6 +560,8 @@ At $x=0$ without the diffusion layer, $\phi^{mem}_m$ is fixed to 0 ([L2176–218
 ## 12. Optional: Nernst diffusion layer (concentration polarization)
 
 Built when `has_Nernst_diffusion_layer=True` (`_make_performance_dl_polarization`, [L2210–2722](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2210-L2722)). **Off by default and off in the `bpmed.py` flowsheet.** Variables declared at [L2212–2250](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2212-L2250).
+
+> **Source:** Dhanasekaran et al. (2025), Section 2.1, states the Nernst diffusion layer is **not** included in their analysis. These equations come from the WaterTAP ED 1D model and weren't checked here.
 
 Shorthands used below:
 
@@ -597,6 +654,8 @@ BPM: skipped. These thicknesses feed the resistance in (6.2).
 
 **(13.0) Channel pressure drop** — `eq_deltaP_diluate` [L1085–1086](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1085-L1086), `eq_deltaP_basate` [L1094–1095](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1094-L1095), `eq_deltaP_acidate` [L1103–1104](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1103-L1104). Built only when a pressure-drop method is set *and* `has_pressure_change=True`; any other combination raises `ConfigurationError` ([L1075–1114](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1075-L1114)).
 
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: Darcy–Weisbach with the Gurreri friction factor, "details in the WaterTAP repository". Gurreri et al. and the WaterTAP ED references (Wright 2018, Kuroda) are not in the library; (13.1)–(13.5) weren't checked against a paper.
+
 $$
 \Delta P_k(x) = -\,\Delta P'\qquad k\in\{D,B,A\}
 $$
@@ -651,6 +710,8 @@ $$
 ## 14. Equations removed at initialization
 
 `disable_zero_transport_constraints`, [L2984–3048](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2984-L3048), runs first thing in `initialize_build` ([L3077](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L3077)). It deactivates a constraint and fixes its flux to 0 when the driving parameter is exactly zero:
+
+> **Source:** not a model equation. Dhanasekaran et al. (2025), Section 3.1, says salt transport and diffusivity in the BPM are negligible for the NMSU validation. In the code that setting ($D_{bpem,j}$ = 0) is exactly what removes the BPM salt leak (bug A), even though the paper's own equations (Section 2.1) keep it. Whether the published runs went through this path can't be told from the paper.
 
 | Constraint deactivated | Condition checked | Lines | Correct? |
 |---|---|---|---|
@@ -728,3 +789,61 @@ Things found while documenting. Items 16.1–16.3 affect electroneutrality.
 | Eq 11: $V_{applied} = V_{cell} + V_m + V_{el}$, $V_{el} = 4$ V | (6.4); electrodes only as $r_{el}$, no fixed electrode voltage |
 | Eq 12–13: current efficiency, SEC per kg product | SEC per m³ of diluate (10.2) |
 | Temperature change modeled | Isothermal (Section 3) |
+
+
+---
+
+## 18. Mapping to the source paper (Dhanasekaran et al. 2025)
+
+The original model (before the electroneutrality fixes) against Dhanasekaran et al. (2025), *Chem. Eng. J.* 517, 163497. Equation numbers on the right are the paper's. "Matches" means the same equation up to notation; parameter values are compared in the second table.
+
+| This doc | Code | Paper | Status |
+|---|---|---|---|
+| (3) balances, discretization | IDAES `ControlVolume1DBlock`, 10 elements | Eq. 1; Section 2.3; 50 elements default, 5 for NMSU | structure matches; **element count differs** |
+| (5.1)–(5.2) BPM-side salt | $c_{B,\mathrm{Cl^-}}$, $c_{A,\mathrm{Na^+}}$ | $C_{\mathrm{NaCl,B}}$, $C_{\mathrm{NaCl,A}}$ in Eq. 5 | matches (co-ion choice) |
+| (5.4) BPM limiting current | $D F \bar c^{\,2}/(\ell X)$ | Eq. 5, $2DF(C_A + C_B)^2/(\sigma\delta) = 8DF\bar c^{\,2}/(\sigma\delta)$ | **differs, factor 8** (Wilhelm 2001 Eq. 22 gives factor 4) |
+| (6.2) membrane resistance | $(0.108/\Sigma\rho + 0.0492)/5$ | Galama form $k_0 + k_1/c$, Table 4 | matches |
+| (6.2) solution resistance | $h_k/\kappa_k$ | "easily computed" | matches |
+| (6.3) BPM current split | $i = i^{bpm}_{lim} + F J_{split}$ | Section 2.1; Wilhelm Eq. 3 | matches |
+| (6.4)–(6.5) voltage | $V = i\,r_{tot} + N U_{bpm}$ | Section 2.1, text only | matches |
+| (7.1) junction field | $E = \sqrt{F X U/(\varepsilon_0\varepsilon_r)}$, $b = 0.0936\,E/(\varepsilon_r T^2)$ | Eq. 4; Strathmann 1997 Eq. 35, $b = 0.09636\,E/(\varepsilon_r T^2)$ | $E$ matches; **constant mistyped** |
+| (7.2) water splitting | $k_2^0 c_w f(b)(X/k_a + X/k_b)\lambda$ | Eq. 3; Strathmann Eq. 34 for $f$ | matches |
+| (8.1) water consumed | $\tfrac12 J_{split}$ per side | Section 2.1 | matches |
+| (8.2a,b) IEM migration | $\pm t\,\eta i/(zF)$ | Eq. 6, first term | matches |
+| (8.2c) BPM salt leak | $\tfrac12 \eta\, i^{bpm}_{lim}/(zF)$ | Section 2.1, $\mp 0.5\,i_{lim}/F$ | matches (but removed at initialization, Section 14) |
+| (8.3a,b) IEM diffusion, osmosis | $-(D/\ell)\Delta c$, $L_p\Delta\pi$ | Eq. 6, second term | matches |
+| (8.3c) BPM osmosis | $L_p(\pi_B - \pi_A)$ | Section 2.1, text only | matches; sign not addressed |
+| (9) mass-transfer terms | Section 9 | Section 2.1, $J_{\mathrm{Na,B}}$ | matches; paper has no $N_{es}$ |
+| (10.1) power | $dP/dx$, bound 121 kW | Section 2.3, limit 12.1 kW | **bound 10× larger** |
+| (10.2) SEC | kWh m⁻³ diluate | kWh kg⁻¹ NaOH | differs (definition) |
+| 11, 12 non-ohmic, diffusion layer | optional, off | "not included" | consistent |
+| 13 pressure drop | Darcy–Weisbach, Gurreri | Section 2.1, refers to WaterTAP | consistent; source not checked |
+| — | electroneutrality | not discussed | the paper has no charge-balance check |
+
+**Parameters.** The NMSU validation stack in `validation/nmsu_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
+
+| Parameter | Paper | Code | Note |
+|---|---|---|---|
+| $D_{BPM,\mathrm{NaCl}}$ (`diffus_mass`) | 1.995×10⁻⁹ m² s⁻¹ (Table 3, used where Table 4 is silent) | 1.6×10⁻⁹ | — |
+| $\delta_{AEM}$, $\delta_{CEM}$, $\delta_{BPM}$ | 575 µm, 5.8 mm, 1.15 mm (Table 4) | 570 µm, 570 µm, 1.14 mm | 5.8 mm is almost certainly a typo for 0.58 mm |
+| $k_r$ | 1.33×10¹¹ M⁻¹ s⁻¹ (Table 3) | 1.3×10¹⁰ | unused in the catalyst branch |
+| stack power limit | 12.1 kW | 121 kW | see (10.1) |
+| triplets, channel height (design study) | 163, 0.5 mm (Table 6) | `bpmed.py`: 50 (free in optimization), 0.38 mm | different flowsheet setup |
+| min diluate inlet velocity | 6 cm s⁻¹ | `bpmed.py`: 5 cm s⁻¹ | — |
+| finite elements | 50 (5 for NMSU) | 10 (`bpmed.py`), 5 (`nmsu_stack.py`) | see (3) |
+
+### References
+
+In the Zotero library (checked):
+
+- Dhanasekaran, J., Senanayake, P.S., Lugo, A., Xu, P., Walker, W.S., Wang, H., Allu, S. (2025). Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range. *Chem. Eng. J.* 517, 163497. [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497)
+- Wilhelm, F.G., Pünt, I., van der Vegt, N.F.A., Wessling, M., Strathmann, H. (2001). Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis. *J. Membr. Sci.* 182, 13–28. [doi:10.1016/S0376-7388(00)00519-6](https://doi.org/10.1016/S0376-7388(00)00519-6). Eqs. 3, 6–7 and 22.
+- Strathmann, H., Krol, J.J., Rapp, H.-J., Eigenberger, G. (1997). Limiting current density and water dissociation in bipolar membranes. *J. Membr. Sci.* 125, 123–142. [doi:10.1016/S0376-7388(96)00185-8](https://doi.org/10.1016/S0376-7388(96)00185-8). Eqs. 12, 18, 34–35.
+
+Cited by Dhanasekaran et al. but **not in the library, so not checked**:
+
+- Mareev, S. et al. (2020), *J. Membr. Sci.* 603, 118010, [doi:10.1016/j.memsci.2020.118010](https://doi.org/10.1016/j.memsci.2020.118010): Eqs. 1–3, catalyst-enhanced water splitting.
+- Melnikov, S. (2022), *Membranes* 13, 47, [doi:10.3390/membranes13010047](https://doi.org/10.3390/membranes13010047): Eq. 4, depletion length.
+- Galama, A.H. et al. (2014), *J. Membr. Sci.* 467, 279–291, [doi:10.1016/j.memsci.2014.05.046](https://doi.org/10.1016/j.memsci.2014.05.046): membrane areal resistance form.
+- Wright, N.C. et al. (2018), *Desalination* 443, 27–43, [doi:10.1016/j.desal.2018.04.018](https://doi.org/10.1016/j.desal.2018.04.018): ED flux formulation (Eq. 6) and pressure drop.
+- Bi, X. et al. (2025), *Desalination*, 118512, [doi:10.1016/j.desal.2024.118512](https://doi.org/10.1016/j.desal.2024.118512): WaterTAP ED stack optimization and costing.
