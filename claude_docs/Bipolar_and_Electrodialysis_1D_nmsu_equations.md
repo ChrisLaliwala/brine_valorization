@@ -127,7 +127,7 @@ These are built by IDAES inside each `ControlVolume1DBlock`, not written out in 
 
 **Material balance**, each channel $k \in \{D, B, A\}$ and component $j$ (steady state; `dynamic` and `has_holdup` must be `False`, [L119–141](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L119-L141)):
 
-> **Source:** Dhanasekaran et al. (2025), Eq. 1 ($\nabla J_j + R_j = 0$, from Mareev et al. 2020) and Section 2.3 (Pyomo.DAE finite differences). The paper uses **50 elements** by default and reports 10 as enough in many cases; the NMSU validation used 5. Not stated: BACKWARD scheme.
+> **Source:** not written out in Dhanasekaran et al. (2025). The paper only says the models are "implemented with local mass balance" (Section 1.1) and solved with Pyomo.DAE finite differences along $x$, with $x = 0$ at the inlet and $x = 1$ at the exit (Section 2.3). The paper's Eq. 1, $\nabla J_j + R_j = 0$, is **not** this balance. It is the transport equation across a single membrane triplet (normal to the flow), with $R_j$ the water-splitting generation in the BPM; the paper reduces it to Eq. 3 (see 7.2). The channel balance here could be derived from a conservation law of the same form by integrating over the channel cross-section (convective flux → $dF/dx$, wall fluxes → $\dot m$, $R = 0$), but the paper doesn't do that. The paper uses **50 elements** by default and reports 10 as enough in many cases; the NMSU validation used 5. Not stated: BACKWARD scheme.
 
 $$
 \frac{1}{L}\frac{d F_{k,j}}{dx} = \dot m_{k,j}(x)
@@ -330,7 +330,7 @@ The square root is the field strength $E$ at the BPM junction for a depletion la
 
 **(7.2) Water-splitting flux** — `eq_flux_splitting`, [L2785–2805](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2785-L2805)
 
-> **Source:** Dhanasekaran et al. (2025), Eq. 3 (Eq. 2 of Mareev et al. 2020 with $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = 0$ in the depletion layer, which is why there is no $k_r$ term) and Eq. 4 for $\lambda$ (Melnikov 2022). Matches. The series is Strathmann et al. (1997), Eq. 34, term for term ($1 + b + b^2/3 + b^3/18 + b^4/180 + \dots$). Naming: the code's $k_a$ is the paper's $K_{{CEL}}$ and $k_b$ is $K_{{AEL}}$ (flowsheet $k_a$ = 10 mol m⁻³ = 0.01 M = $K_{{CEL}}$ in Table 6; $k_b$ = 5×10⁴ mol m⁻³ = 50 M = $K_{{AEL}}$ in Table 3).
+> **Source:** Dhanasekaran et al. (2025), Eq. 1 (cell-scale transport $\nabla J_j + R_j = 0$, whose generation term $R$ is integrated over the depletion layer $2\lambda$) and Eq. 3 (Eq. 2 of Mareev et al. 2020 with $C_{\mathrm{H^+}}C_{\mathrm{OH^-}} = 0$ in the depletion layer, which is why there is no $k_r$ term) and Eq. 4 for $\lambda$ (Melnikov 2022). Matches. The series is Strathmann et al. (1997), Eq. 34, term for term ($1 + b + b^2/3 + b^3/18 + b^4/180 + \dots$). Naming: the code's $k_a$ is the paper's $K_{{CEL}}$ and $k_b$ is $K_{{AEL}}$ (flowsheet $k_a$ = 10 mol m⁻³ = 0.01 M = $K_{{CEL}}$ in Table 6; $k_b$ = 5×10⁴ mol m⁻³ = 50 M = $K_{{AEL}}$ in Table 3).
 
 $$
 J_{split}(x) = k_2^0\,c_w\,f(\hat E)\left(\frac{X^{cat}_{cem}}{k_a} + \frac{X^{cat}_{aem}}{k_b}\right)\lambda(x)
@@ -799,7 +799,8 @@ The original model (before the electroneutrality fixes) against Dhanasekaran et 
 
 | This doc | Code | Paper | Status |
 |---|---|---|---|
-| (3) balances, discretization | IDAES `ControlVolume1DBlock`, 10 elements | Eq. 1; Section 2.3; 50 elements default, 5 for NMSU | structure matches; **element count differs** |
+| (3) balances, discretization | IDAES `ControlVolume1DBlock`, 10 elements | not written out ("local mass balance", Sections 1.1, 2.3); 50 elements default, 5 for NMSU | no equation to compare; **element count differs** |
+| (7.2) origin | — | Eq. 1, $\nabla J_j + R_j = 0$ across the triplet, reduced to Eq. 3 | see (7.2) |
 | (5.1)–(5.2) BPM-side salt | $c_{B,\mathrm{Cl^-}}$, $c_{A,\mathrm{Na^+}}$ | $C_{\mathrm{NaCl,B}}$, $C_{\mathrm{NaCl,A}}$ in Eq. 5 | matches (co-ion choice) |
 | (5.4) BPM limiting current | $D F \bar c^{\,2}/(\ell X)$ | Eq. 5, $2DF(C_A + C_B)^2/(\sigma\delta) = 8DF\bar c^{\,2}/(\sigma\delta)$ | **differs, factor 8** (Wilhelm 2001 Eq. 22 gives factor 4) |
 | (6.2) membrane resistance | $(0.108/\Sigma\rho + 0.0492)/5$ | Galama form $k_0 + k_1/c$, Table 4 | matches |
