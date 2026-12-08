@@ -384,7 +384,7 @@ With catalyst, total water consumed is $J_{split}$ (½ on each side), matching H
 
 **(8.2a) Through the CEM** (diluate → base) — `eq_elec_migration_mono_cem_flux`, [L1775–1789](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1775-L1789)
 
-> **Source:** Dhanasekaran et al. (2025), Eq. 6, first term $t^{IEM} i/(z_j F)$ (ED formulation of Wright et al. 2018). Transport numbers in Table 4 ($t_{cem,\mathrm{Na^+}}$ = 0.96, $t_{cem,\mathrm{Cl^-}}$ = 0.04); H⁺/OH⁻ transport "below detection limits" and set to zero (Section 3.1). Matches. Wright et al. is not in the library.
+> **Source:** Dhanasekaran et al. (2025), Eq. 6, first term $t^{IEM} i/(z_j F)$ (the paper cites Wright et al. 2018 for this formulation). Transport numbers in Table 4 ($t_{cem,\mathrm{Na^+}}$ = 0.96, $t_{cem,\mathrm{Cl^-}}$ = 0.04); H⁺/OH⁻ transport "below detection limits" and set to zero (Section 3.1). Matches. **Wright et al. (2018) is a salt-level model, not a per-ion one:** Eqs. 14–15 track one NaCl concentration per stream, migration is $N\phi I/(zF)$ with ideal membranes ($t_{AEM} = t_{CEM} = 1$, Section 2.2.2), so co-ion transport numbers don't appear. The per-ion form with $t_{m,j}$ for every ion is WaterTAP's (`electrodialysis_1D.py`), not Wright's.
 
 $$
 J^{mig}_{cem,\mathrm{H_2O}} = t_{w,cem}\,\frac{i}{F}
@@ -430,7 +430,7 @@ With catalyst, the leakage current $i^{bpm}_{lim}$ is split 50/50 between every 
 
 **(8.3a) Through the CEM** — `eq_nonelec_mono_cem_flux`, [L1881–1934](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1881-L1934)
 
-> **Source:** Dhanasekaran et al. (2025), Eq. 6, second term $(D^{IEM}_j/\delta^{IEM})\,\Delta C_j$ (Wright et al. 2018). Diffusivities and water permeabilities in Table 4. Matches. The paper treats each ion independently too (no diffusion potential).
+> **Source:** Dhanasekaran et al. (2025), Eq. 6, second term $(D^{IEM}_j/\delta^{IEM})\,\Delta C_j$. Diffusivities and water permeabilities in Table 4. Matches. The paper treats each ion independently too (no diffusion potential). **This is not what Wright et al. (2018) do:** their back-diffusion terms (Eqs. 14–15) are $N A_y D_{AEM}(C^{AEM}_c - C^{AEM}_d)/l_{AEM}$ and the same for the CEM, with $D$ "the diffusion coefficient of the **solute**" and $C$ the salt concentration. Diffusing the neutral salt carries no current, so Wright's model has no charge imbalance. Splitting it into independent per-ion Fick terms with different $D_{m,j}$ is what WaterTAP's multicomponent ED model does, and is where the imbalance (bug B) comes from. Wright's Eqs. 14–15 are said to be derived from the Nernst–Planck equation (Lee et al., ref. 16, not checked).
 
 Water (osmosis):
 
@@ -561,7 +561,7 @@ At $x=0$ without the diffusion layer, $\phi^{mem}_m$ is fixed to 0 ([L2176–218
 
 Built when `has_Nernst_diffusion_layer=True` (`_make_performance_dl_polarization`, [L2210–2722](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2210-L2722)). **Off by default and off in the `bpmed.py` flowsheet.** Variables declared at [L2212–2250](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L2212-L2250).
 
-> **Source:** Dhanasekaran et al. (2025), Section 2.1, states the Nernst diffusion layer is **not** included in their analysis. These equations come from the WaterTAP ED 1D model and weren't checked here.
+> **Source:** Dhanasekaran et al. (2025), Section 2.1, states the Nernst diffusion layer is **not** included in their analysis. These equations come from the WaterTAP ED 1D model. Against Wright et al. (2018): the surface concentrations $c^s = c \mp \phi i\,(t_{mem} - t_{sol})/(zFk)$ (Eqs. 16–19) and $i_{lim} = C zFk/(t_{mem} - t_{sol})$ (Eq. 22) with $k = Sh\,D_{aq}/d_h$ (Eq. 23) give the code's ratio $c^s/c = 1 \pm i/i_{lim}$ and its `Theoretical` $i_{lim}$ (12.1–12.2). The membrane potential $E = (2t-1)(RT/F)\ln(C_c/C_d)$ (Eqs. 9–10, $\gamma = 1$) is (11.2) for one salt. Wright uses $D_{aq} = 1.6\times10^{-9}$ m² s⁻¹ (Section 2.6), the same number as the code's `diffus_mass`, which the code uses as the **BPM** salt diffusivity in (5.4) **[the shared value is suggestive; its origin in the code isn't documented]**. The film-thickness and ohmic-layer equations (12.3–12.5) weren't found in Wright.
 
 Shorthands used below:
 
@@ -654,7 +654,7 @@ BPM: skipped. These thicknesses feed the resistance in (6.2).
 
 **(13.0) Channel pressure drop** — `eq_deltaP_diluate` [L1085–1086](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1085-L1086), `eq_deltaP_basate` [L1094–1095](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1094-L1095), `eq_deltaP_acidate` [L1103–1104](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1103-L1104). Built only when a pressure-drop method is set *and* `has_pressure_change=True`; any other combination raises `ConfigurationError` ([L1075–1114](../brine_valorization/src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L1075-L1114)).
 
-> **Source:** Dhanasekaran et al. (2025), Section 2.1: Darcy–Weisbach with the Gurreri friction factor, "details in the WaterTAP repository". Gurreri et al. and the WaterTAP ED references (Wright 2018, Kuroda) are not in the library; (13.1)–(13.5) weren't checked against a paper.
+> **Source:** Dhanasekaran et al. (2025), Section 2.1: Darcy–Weisbach with the Gurreri friction factor, "details in the WaterTAP repository". Checked against Wright et al. (2018), who compile these correlations: Darcy–Weisbach $\Delta P = \rho f L u^2/(4h)$ (Eq. 28; the code's $\rho f v^2/(2d_h)$ per length is the same with $d_h = 2h$), hydraulic diameter $d_h = 4\epsilon/(2/h + (1-\epsilon)(8/h))$ (Eq. 24; the code's spacer form with $S_v = 8/h$), $Sh = 0.29\,Re^{0.5}Sc^{0.33}$ (Eq. 25), Gurreri woven spacer $f = 4\cdot 50.6/(\epsilon^{7.06}Re)$ (Eq. 37) and Kuroda $f = 4\cdot 9.6/(\epsilon\,Re^{0.5})$ (Eq. 38). All match. The original Gurreri and Kuroda papers are not in the library.
 
 $$
 \Delta P_k(x) = -\,\Delta P'\qquad k\in\{D,B,A\}
@@ -812,13 +812,13 @@ The original model (before the electroneutrality fixes) against Dhanasekaran et 
 | (8.1) water consumed | $\tfrac12 J_{split}$ per side | Section 2.1 | matches |
 | (8.2a,b) IEM migration | $\pm t\,\eta i/(zF)$ | Eq. 6, first term | matches |
 | (8.2c) BPM salt leak | $\tfrac12 \eta\, i^{bpm}_{lim}/(zF)$ | Section 2.1, $\mp 0.5\,i_{lim}/F$ | matches (but removed at initialization, Section 14) |
-| (8.3a,b) IEM diffusion, osmosis | $-(D/\ell)\Delta c$, $L_p\Delta\pi$ | Eq. 6, second term | matches |
+| (8.3a,b) IEM diffusion, osmosis | $-(D/\ell)\Delta c$, $L_p\Delta\pi$ | Eq. 6, second term | matches the paper; **Wright 2018, which the paper cites, diffuses the neutral salt** |
 | (8.3c) BPM osmosis | $L_p(\pi_B - \pi_A)$ | Section 2.1, text only | matches; sign not addressed |
 | (9) mass-transfer terms | Section 9 | Section 2.1, $J_{\mathrm{Na,B}}$ | matches; paper has no $N_{es}$ |
 | (10.1) power | $dP/dx$, bound 121 kW | Section 2.3, limit 12.1 kW | **bound 10× larger** |
 | (10.2) SEC | kWh m⁻³ diluate | kWh kg⁻¹ NaOH | differs (definition) |
 | 11, 12 non-ohmic, diffusion layer | optional, off | "not included" | consistent |
-| 13 pressure drop | Darcy–Weisbach, Gurreri | Section 2.1, refers to WaterTAP | consistent; source not checked |
+| 13 pressure drop | Darcy–Weisbach, Gurreri | Section 2.1, refers to WaterTAP | matches Wright 2018, Eqs. 24–25, 28, 37–38 |
 | — | electroneutrality | not discussed | the paper has no charge-balance check |
 
 **Parameters.** The NMSU validation stack in `validation/nmsu_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
@@ -840,11 +840,11 @@ In the Zotero library (checked):
 - Dhanasekaran, J., Senanayake, P.S., Lugo, A., Xu, P., Walker, W.S., Wang, H., Allu, S. (2025). Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range. *Chem. Eng. J.* 517, 163497. [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497)
 - Wilhelm, F.G., Pünt, I., van der Vegt, N.F.A., Wessling, M., Strathmann, H. (2001). Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis. *J. Membr. Sci.* 182, 13–28. [doi:10.1016/S0376-7388(00)00519-6](https://doi.org/10.1016/S0376-7388(00)00519-6). Eqs. 3, 6–7 and 22.
 - Strathmann, H., Krol, J.J., Rapp, H.-J., Eigenberger, G. (1997). Limiting current density and water dissociation in bipolar membranes. *J. Membr. Sci.* 125, 123–142. [doi:10.1016/S0376-7388(96)00185-8](https://doi.org/10.1016/S0376-7388(96)00185-8). Eqs. 12, 18, 34–35.
+- Wright, N.C., Shah, S.R., Amrose, S.E., Winter V, A.G. (2018). A robust model of brackish water electrodialysis desalination with experimental comparison at different size scales. *Desalination* 443, 27–43. [doi:10.1016/j.desal.2018.04.018](https://doi.org/10.1016/j.desal.2018.04.018). Cited by Dhanasekaran et al. for Eq. 6 and the pressure drop. Eqs. 9–10 (membrane potential), 14–15 (salt mass balance), 16–19 and 22–25 (diffusion layer, limiting current, Sherwood), 28, 36–38 (pressure drop).
 
 Cited by Dhanasekaran et al. but **not in the library, so not checked**:
 
 - Mareev, S. et al. (2020), *J. Membr. Sci.* 603, 118010, [doi:10.1016/j.memsci.2020.118010](https://doi.org/10.1016/j.memsci.2020.118010): Eqs. 1–3, catalyst-enhanced water splitting.
 - Melnikov, S. (2022), *Membranes* 13, 47, [doi:10.3390/membranes13010047](https://doi.org/10.3390/membranes13010047): Eq. 4, depletion length.
 - Galama, A.H. et al. (2014), *J. Membr. Sci.* 467, 279–291, [doi:10.1016/j.memsci.2014.05.046](https://doi.org/10.1016/j.memsci.2014.05.046): membrane areal resistance form.
-- Wright, N.C. et al. (2018), *Desalination* 443, 27–43, [doi:10.1016/j.desal.2018.04.018](https://doi.org/10.1016/j.desal.2018.04.018): ED flux formulation (Eq. 6) and pressure drop.
 - Bi, X. et al. (2025), *Desalination*, 118512, [doi:10.1016/j.desal.2024.118512](https://doi.org/10.1016/j.desal.2024.118512): WaterTAP ED stack optimization and costing.
